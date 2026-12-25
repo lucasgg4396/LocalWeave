@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.IBinder;
 
 import com.lucas.localweave.ftp.FtpServerManager;
+import com.lucas.localweave.lan.LanDiscovery;
 import com.lucas.localweave.lan.NetUtils;
 import com.lucas.localweave.web.WebShareManager;
 
@@ -38,14 +39,16 @@ public class ShareService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         startForeground(NOTIFICATION_ID, buildNotification());
-        // 网页服务与广播随 FTP 一起启动；共享目录或端口变化后的重启也会走到这里
+        // 网页服务、广播与发现应答随 FTP 一起启动；共享目录或端口变化后的重启也会走到这里
         WebShareManager.get().start();
+        LanDiscovery.startResponder();
         return START_NOT_STICKY;
     }
 
     @Override
     public void onDestroy() {
         WebShareManager.get().stop();
+        LanDiscovery.stopResponder();
         FtpServerManager.get().stopFromService();
         stopForeground(true);
         super.onDestroy();

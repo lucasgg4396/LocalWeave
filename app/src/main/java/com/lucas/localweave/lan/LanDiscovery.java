@@ -55,9 +55,20 @@ public final class LanDiscovery {
         thread.start();
     }
 
+    /** 停止共享时调用：不再应答其它设备的扫描，避免空闲后台被唤醒。 */
+    public static synchronized void stopResponder() {
+        responderRunning = false;
+        DatagramSocket socket = responderSocket;
+        responderSocket = null;
+        if (socket != null) {
+            socket.close();
+        }
+    }
+
     private static void respondLoop() {
+        DatagramSocket socket = null;
         try {
-            DatagramSocket socket = new DatagramSocket(null);
+            socket = new DatagramSocket(null);
             socket.setReuseAddress(true);
             socket.bind(new InetSocketAddress(DISCOVERY_PORT));
             responderSocket = socket;
@@ -77,9 +88,14 @@ public final class LanDiscovery {
         } catch (IOException ignored) {
             // 端口被占用或网络不可用：仅影响被发现能力
         } finally {
+            if (socket != null) {
+                socket.close();
+            }
             synchronized (LanDiscovery.class) {
-                responderRunning = false;
-                responderSocket = null;
+                if (responderSocket == socket) {
+                    responderRunning = false;
+                    responderSocket = null;
+                }
             }
         }
     }
