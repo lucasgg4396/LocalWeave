@@ -13,6 +13,7 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.text.method.ScrollingMovementMethod;
 import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -66,10 +67,9 @@ public class RemoteBrowserActivity extends BaseActivity {
         pathView = findViewById(R.id.remote_path);
         statusView = findViewById(R.id.remote_status);
         container = findViewById(R.id.remote_container);
+        pathView.setMovementMethod(new ScrollingMovementMethod());
         host = getIntent().getStringExtra(EXTRA_HOST);
         port = getIntent().getIntExtra(EXTRA_PORT, 21);
-        ((TextView) findViewById(R.id.remote_hint))
-                .setText(getString(R.string.remote_hint, host, port));
         requestLegacyWrite();
         load("/");
     }
@@ -104,10 +104,18 @@ public class RemoteBrowserActivity extends BaseActivity {
         super.onDestroy();
     }
 
+    /** 顶部一行显示来源与当前目录，层级过深时可滚动查看。 */
+    private String headerText(String target) {
+        String base = "ftp://" + host + ":" + port;
+        String display = "/".equals(target) ? base + "/" : base + target + "/";
+        return getString(R.string.remote_header, display);
+    }
+
     private void load(final String target) {
         final int token = ++loadToken;
-        pathView.setText(target);
+        pathView.setText(headerText(target));
         statusView.setText(R.string.remote_loading);
+        statusView.setVisibility(View.VISIBLE);
         container.removeAllViews();
         new Thread(() -> {
             try {
@@ -122,8 +130,10 @@ public class RemoteBrowserActivity extends BaseActivity {
             } catch (IOException | RuntimeException e) {
                 main.post(() -> {
                     if (token == loadToken) {
-                        pathView.setText(path);
+                        resetClient();
+                        pathView.setText(headerText(path));
                         statusView.setText(getString(R.string.remote_error, describe(e)));
+                        statusView.setVisibility(View.VISIBLE);
                     }
                 });
             }
@@ -131,8 +141,8 @@ public class RemoteBrowserActivity extends BaseActivity {
     }
 
     private void render(List<RemoteFtpClient.Entry> entries) {
-        pathView.setText(path);
-        statusView.setText("");
+        pathView.setText(headerText(path));
+        statusView.setVisibility(View.GONE);
         container.removeAllViews();
         List<RemoteFtpClient.Entry> sorted = new ArrayList<>(entries);
         Collections.sort(sorted, (left, right) -> {
@@ -156,6 +166,7 @@ public class RemoteBrowserActivity extends BaseActivity {
         }
         if (sorted.isEmpty() && "/".equals(path)) {
             statusView.setText(R.string.remote_empty);
+            statusView.setVisibility(View.VISIBLE);
         }
     }
 
@@ -190,19 +201,34 @@ public class RemoteBrowserActivity extends BaseActivity {
 
     private void download(final String name) {
         statusView.setText(getString(R.string.remote_downloading, name));
+        statusView.setVisibility(View.VISIBLE);
         final String remote = childOf(path, name);
         new Thread(() -> {
             try {
                 String saved = save(remote, name);
                 main.post(() -> {
-                    statusView.setText("");
+                    statusView.setVisibility(View.GONE);
                     Toast.makeText(this, getString(R.string.remote_saved, saved),
                             Toast.LENGTH_LONG).show();
                 });
             } catch (IOException | RuntimeException e) {
-                main.post(() -> statusView.setText(getString(R.string.remote_error, describe(e))));
+                main.post(() -> {
+                    resetClient();
+                    statusView.setText(getString(R.string.remote_error, describe(e)));
+                    statusView.setVisibility(View.VISIBLE);
+                });
             }
         }, "remote-download").start();
+    }
+
+    /** 服务端重启或连接断开后丢弃旧连接，下一次操作重新建立。 */
+    private void resetClient() {
+        synchronized (clientLock) {
+            if (client != null) {
+                client.close();
+                client = null;
+            }
+        }
     }
 
     private String save(String remotePath, String name) throws IOException {
