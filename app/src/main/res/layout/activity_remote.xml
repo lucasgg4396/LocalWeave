@@ -5,23 +5,36 @@
     android:orientation="vertical">
 
     <TextView
-        android:id="@+id/remote_path"
+        android:id="@+id/remote_hint"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center"
         android:paddingStart="16dp"
         android:paddingTop="10dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="2dp"
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:id="@+id/remote_path"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:paddingStart="16dp"
+        android:paddingTop="4dp"
+        android:paddingEnd="16dp"
         android:textColor="@color/text_primary"
         android:textIsSelectable="true"
-        android:textSize="13sp" />
+        android:textSize="15sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/remote_status"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:gravity="center"
         android:paddingStart="16dp"
-        android:paddingTop="2dp"
+        android:paddingTop="4dp"
         android:paddingEnd="16dp"
         android:paddingBottom="10dp"
         android:textColor="@color/text_secondary"

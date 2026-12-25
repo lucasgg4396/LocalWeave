@@ -68,6 +68,8 @@ public class RemoteBrowserActivity extends BaseActivity {
         container = findViewById(R.id.remote_container);
         host = getIntent().getStringExtra(EXTRA_HOST);
         port = getIntent().getIntExtra(EXTRA_PORT, 21);
+        ((TextView) findViewById(R.id.remote_hint))
+                .setText(getString(R.string.remote_hint, host, port));
         requestLegacyWrite();
         load("/");
     }

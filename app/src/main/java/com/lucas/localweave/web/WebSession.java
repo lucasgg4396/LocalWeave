@@ -115,7 +115,8 @@ final class WebSession implements Runnable {
         String ftpUrl = String.format(Locale.US, "ftp://%s:%d/", host,
                 FtpServerManager.get().port());
         respond(200, "OK", "text/html; charset=utf-8",
-                WebPage.directory(virtual, children, server.deviceName(), ftpUrl), head);
+                WebPage.directory(virtual, dir.getAbsolutePath(), children,
+                        server.deviceName(), ftpUrl), head);
     }
 
     private void respondFile(File file, boolean head) throws IOException {

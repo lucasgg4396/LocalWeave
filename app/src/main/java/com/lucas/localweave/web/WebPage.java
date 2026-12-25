@@ -32,7 +32,8 @@ final class WebPage {
 
     private WebPage() { }
 
-    static String directory(String virtual, List<File> children, String deviceName, String ftpUrl) {
+    static String directory(String virtual, String realPath, List<File> children,
+                            String deviceName, String ftpUrl) {
         LocalWeaveApp app = LocalWeaveApp.get();
         List<File> folders = new ArrayList<>();
         List<File> files = new ArrayList<>();
@@ -57,7 +58,7 @@ final class WebPage {
                 .append("<style>").append(STYLE).append("</style></head><body>")
                 .append("<h1>").append(WebPaths.escapeHtml(title)).append("</h1>")
                 .append("<p class=\"hint\">")
-                .append(WebPaths.escapeHtml(app.getString(R.string.web_hint, virtual)))
+                .append(WebPaths.escapeHtml(app.getString(R.string.web_hint, realPath)))
                 .append("</p>");
         String open = WebPaths.escapeHtml(app.getString(R.string.web_ftp_open));
         String copy = WebPaths.escapeHtml(app.getString(R.string.web_ftp_copy));
