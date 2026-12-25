@@ -12,6 +12,7 @@ import android.widget.TextView;
 
 import com.lucas.localweave.ftp.FtpServerManager;
 import com.lucas.localweave.ftp.FtpWritePolicy;
+import com.lucas.localweave.web.WebShareManager;
 
 import java.io.File;
 import java.util.ArrayList;
@@ -24,7 +25,9 @@ import java.util.Set;
 public class ShareSettingsActivity extends BaseActivity {
     private static final int REQUEST_FOLDER = 1;
     private static final int REQUEST_PORT = 2;
+    private static final int REQUEST_WEB_PORT = 3;
     private static final int[] PORTS = {2121, 2021, 2221, 5050, 8021};
+    private static final int[] WEB_PORTS = {8080, 8088, 8888, 9090, 8008};
 
     private AppSettings settings;
     private LinearLayout container;
@@ -46,6 +49,8 @@ public class ShareSettingsActivity extends BaseActivity {
         writeRows.clear();
         linkRow(R.string.share_root, settings.getShareRoot(), () -> openFolderPicker());
         linkRow(R.string.share_port, String.valueOf(settings.getFtpPort()), this::openPortPicker);
+        linkRow(R.string.share_web_port, String.valueOf(settings.getWebPort()),
+                this::openWebPortPicker);
         File root = new File(settings.getShareRoot());
         Set<String> writable = settings.getWritableTops();
         boolean writeAll = settings.isWriteAllEnabled();
@@ -245,6 +250,19 @@ public class ShareSettingsActivity extends BaseActivity {
                 labels, selected), REQUEST_PORT);
     }
 
+    private void openWebPortPicker() {
+        String[] labels = new String[WEB_PORTS.length];
+        int selected = 0;
+        for (int i = 0; i < WEB_PORTS.length; i++) {
+            labels[i] = String.valueOf(WEB_PORTS[i]);
+            if (WEB_PORTS[i] == settings.getWebPort()) {
+                selected = i;
+            }
+        }
+        startActivityForResult(OptionPickerActivity.intent(this,
+                getString(R.string.share_web_port), labels, selected), REQUEST_WEB_PORT);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -263,6 +281,15 @@ public class ShareSettingsActivity extends BaseActivity {
             if (index >= 0 && index < PORTS.length && PORTS[index] != settings.getFtpPort()) {
                 settings.setFtpPort(PORTS[index]);
                 FtpServerManager.get().restartIfRunning(this);
+                rebuild();
+            }
+        } else if (requestCode == REQUEST_WEB_PORT) {
+            int index = data.getIntExtra(OptionPickerActivity.EXTRA_SELECTED, -1);
+            if (index >= 0 && index < WEB_PORTS.length && WEB_PORTS[index] != settings.getWebPort()) {
+                settings.setWebPort(WEB_PORTS[index]);
+                if (FtpServerManager.get().isRunning()) {
+                    WebShareManager.get().start();
+                }
                 rebuild();
             }
         }

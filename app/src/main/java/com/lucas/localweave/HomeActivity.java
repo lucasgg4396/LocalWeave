@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -22,6 +23,7 @@ import android.widget.Toast;
 
 import com.lucas.localweave.ftp.FtpServerManager;
 import com.lucas.localweave.lan.NetUtils;
+import com.lucas.localweave.web.WebShareManager;
 
 import java.util.List;
 import java.util.Locale;
@@ -100,6 +102,9 @@ public class HomeActivity extends BaseActivity {
                 if (builder.length() > 0) {
                     builder.append('\n');
                 }
+                builder.append(String.format(Locale.US, "http://%s:%d",
+                        address, WebShareManager.get().port()));
+                builder.append('\n');
                 builder.append(String.format(Locale.US, "ftp://%s:%d",
                         address, FtpServerManager.get().port()));
             }
@@ -107,8 +112,8 @@ public class HomeActivity extends BaseActivity {
             addressView.setText(text);
             hintView.setVisibility(View.VISIBLE);
             hintView.setText(R.string.home_address_hint);
-            final String primary = String.format(Locale.US, "ftp://%s:%d",
-                    addresses.get(0), FtpServerManager.get().port());
+            final String primary = String.format(Locale.US, "http://%s:%d",
+                    addresses.get(0), WebShareManager.get().port());
             addressView.setOnClickListener(v -> ClipboardHelper.copySensitive(this,
                     getString(R.string.home), primary,
                     LocalWeaveApp.get().settings().getClipboardSeconds()));
@@ -145,10 +150,18 @@ public class HomeActivity extends BaseActivity {
                 new Intent(this, ShareSettingsActivity.class));
         addRow(R.string.lan_title, getString(R.string.lan_summary),
                 new Intent(this, LanBrowseActivity.class));
+        addRowAction(R.string.battery_optimization,
+                getString(isBatteryUnrestricted()
+                        ? R.string.battery_optimization_on : R.string.battery_optimization_off),
+                this::requestBatteryUnrestricted);
         addRow(R.string.settings, null, new Intent(this, SettingsActivity.class));
     }
 
     private void addRow(int title, CharSequence summary, Intent target) {
+        addRowAction(title, summary, () -> startActivity(target));
+    }
+
+    private void addRowAction(int title, CharSequence summary, Runnable action) {
         View row = getLayoutInflater().inflate(R.layout.item_setting, container, false);
         ((TextView) row.findViewById(R.id.setting_title)).setText(title);
         TextView summaryView = row.findViewById(R.id.setting_summary);
@@ -158,13 +171,37 @@ public class HomeActivity extends BaseActivity {
             summaryView.setText(summary);
         }
         row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
-        row.setOnClickListener(v -> startActivity(target));
+        row.setOnClickListener(v -> action.run());
         container.addView(row);
 
         View divider = new View(this);
         divider.setBackgroundResource(R.color.divider);
         int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
         container.addView(divider, new LinearLayout.LayoutParams(-1, height));
+    }
+
+    private boolean isBatteryUnrestricted() {
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        return power != null && power.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    /** 共享依赖前台服务常驻，这里直接申请「无电池限制」，失败再退到电池优化列表。 */
+    private void requestBatteryUnrestricted() {
+        if (isBatteryUnrestricted()) {
+            Toast.makeText(this, R.string.battery_optimization_on, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException e) {
+            try {
+                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+            } catch (RuntimeException ignored) {
+                Toast.makeText(this, R.string.system_settings_unavailable,
+                        Toast.LENGTH_LONG).show();
+            }
+        }
     }
 
     private void toggleSharing() {
@@ -179,6 +216,11 @@ public class HomeActivity extends BaseActivity {
         }
         FtpServerManager.StartResult result = manager.start(this);
         if (result.isSuccess()) {
+            String webError = WebShareManager.get().start();
+            if (webError != null) {
+                Toast.makeText(this, getString(R.string.share_error_web_port, webError),
+                        Toast.LENGTH_LONG).show();
+            }
             refresh();
             return;
         }

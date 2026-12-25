@@ -151,13 +151,14 @@
     <!-- Sharing -->
     <string name="home_status_running">Sharing is on</string>
     <string name="home_status_stopped">Sharing is off</string>
-    <string name="home_address_hint">Open this address in Windows Explorer (or any FTP client) on the same network. Tap to copy.</string>
+    <string name="home_address_hint">Open the HTTP address in a browser to browse and download files; the FTP address keeps working in Windows Explorer. Windows may also list this device under Network. Tap to copy.</string>
     <string name="home_no_network">Not connected to a network</string>
     <string name="home_start">Start sharing</string>
     <string name="home_stop">Stop sharing</string>
     <string name="share_settings">Sharing</string>
     <string name="share_root">Shared folder</string>
     <string name="share_port">Port</string>
+    <string name="share_web_port">Web port</string>
     <string name="share_write_section">Write access</string>
     <string name="share_root_itself">Shared folder root</string>
     <string name="share_root_itself_summary">Create or delete files directly in the shared folder</string>
@@ -172,8 +173,16 @@
     <string name="share_permission_open">Open settings</string>
     <string name="share_permission_missing">This system does not provide the permission page</string>
     <string name="share_error_port">Cannot listen on the port: %1$s</string>
+    <string name="share_error_web_port">Cannot listen on the web port: %1$s</string>
     <string name="share_notification_channel">File sharing</string>
     <string name="share_notification_title">LocalWeave is sharing</string>
+
+    <!-- Web page served to browsers -->
+    <string name="web_title">Shared files</string>
+    <string name="web_hint">%1$s · read-only</string>
+    <string name="web_empty">Empty folder</string>
+    <string name="web_ftp_open">Open FTP address</string>
+    <string name="web_ftp_copy">Copy FTP address</string>
 
     <!-- Folder picker -->
     <string name="folder_picker_title">Choose folder</string>
@@ -185,6 +194,9 @@
     <!-- LAN -->
     <string name="lan_title">Nearby devices</string>
     <string name="lan_summary">Find shared folders on this network</string>
+    <string name="battery_optimization">Background running</string>
+    <string name="battery_optimization_on">Battery restrictions removed</string>
+    <string name="battery_optimization_off">Tap to run without battery limits, so sharing is not interrupted</string>
     <string name="lan_refresh">Rescan</string>
     <string name="lan_scanning">Scanning…</string>
     <string name="lan_none">No shared devices found</string>

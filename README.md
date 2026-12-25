@@ -176,6 +176,8 @@ $bt = "$env:ANDROID_HOME\build-tools\35.0.0"
 - 权限：Android 11 起共享整个内部存储需要「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`），首次启动共享时按提示到系统设置开启；Android 10 及以下改为申请存储读写权限。
 - 目录：默认共享 `/storage/emulated/0`，可在「共享设置 → 共享目录」切换到其下任意一层。
 - 写入：默认全部只读。写权限按「共享根 + 一级文件夹」保存，每个共享目录各有一套开关，切换目录互不影响。总开关与逐项开关是「或」关系，行尾圆点绿表示可写、灰表示只读。
+- 网页访问：启动共享时同时开启只读网页端口（默认 8080，可在「共享设置 → 网页端口」调整），浏览器打开 `http://设备地址:8080` 即可进目录、下载文件。
+- Windows 网络：应用会组播 WS-DISCOVERY（3702）与 SSDP（1900），Windows 11 资源管理器「网络」中会直接出现本机（名称取设备型号），无需手动输入地址。双击条目仍按 Windows 共享约定尝试 SMB 445，本机不提供该项服务，浏览请用网页地址。
 - 发现：装了 LocalWeave 的设备之间用 UDP 45999 广播互相发现，并扫描本网段 21/2121 端口识别其它 FTP 服务器；点击设备即可浏览对方目录，文件下载到 `Download/LocalWeave`。
 
 服务端只实现 Windows 资源管理器与常见 FTP 客户端常用的命令（LIST/NLST/MLSD、PASV/EPSV/PORT、RETR/STOR/APPE、DELE/RNFR/RNTO/MKD/RMD、SIZE/MDTM/REST 等），不实现 TLS、用户账号与权限模型。

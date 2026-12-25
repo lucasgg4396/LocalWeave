@@ -20,9 +20,13 @@ public final class AppSettings {
 
     /** FTP 默认端口：21 需要 root，普通应用改用 2121。 */
     public static final int DEFAULT_FTP_PORT = 2121;
+    /** 网页共享默认端口，供浏览器与 Windows「网络」里的入口使用。 */
+    public static final int DEFAULT_WEB_PORT = 8080;
 
     private static final String PREFS = "app_settings";
     private static final String KEY_FTP_PORT = "ftp_port";
+    private static final String KEY_WEB_PORT = "web_port";
+    private static final String KEY_DEVICE_UUID = "device_uuid";
     private static final String KEY_SHARE_ROOT = "share_root";
     private static final String KEY_WRITABLE_TOPS = "writable_tops";
     private static final String KEY_WRITE_ALL_ROOTS = "write_all_roots";
@@ -59,6 +63,24 @@ public final class AppSettings {
 
     public void setFtpPort(int port) {
         preferences.edit().putInt(KEY_FTP_PORT, port).apply();
+    }
+
+    public int getWebPort() {
+        return preferences.getInt(KEY_WEB_PORT, DEFAULT_WEB_PORT);
+    }
+
+    public void setWebPort(int port) {
+        preferences.edit().putInt(KEY_WEB_PORT, port).apply();
+    }
+
+    /** 局域网发现用的设备标识：首次生成后保持稳定，不使用系统硬件标识。 */
+    public String getDeviceUuid() {
+        String value = preferences.getString(KEY_DEVICE_UUID, null);
+        if (value == null || value.isEmpty()) {
+            value = java.util.UUID.randomUUID().toString();
+            preferences.edit().putString(KEY_DEVICE_UUID, value).apply();
+        }
+        return value;
     }
 
     /** 共享根目录，默认整块内部存储；读取不到时退回应用外部目录。 */
