@@ -1,0 +1,6 @@
+# 仓库内统一按 LF 存储，检出到工作区时按下面的规则还原换行。
+# 批处理必须是 CRLF，否则 cmd 按字节定位会解析错位。
+*.bat text eol=crlf
+*.cmd text eol=crlf
+# Gradle wrapper 在 Linux CI 上直接执行，必须保持 LF。
+gradlew text eol=lf

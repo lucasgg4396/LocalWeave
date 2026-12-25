@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 深色主题语义色覆盖：与 values/colors.xml 中的名称一一对应，
+     保证布局里所有 @color 引用在深色模式下都有足够对比度。 -->
+<resources>
+    <!-- 纯黑背景：与系统状态栏 / 导航条颜色一致，OLED 屏幕更省电，分割线对比也更清晰。 -->
+    <color name="window_bg">#000000</color>
+    <color name="surface">#1B212B</color>
+    <color name="text_primary">#E6E9EE</color>
+    <color name="text_secondary">#9AA5B1</color>
+    <!-- 深色下两种分隔线都保持低对比：行间线几乎融入纯黑，标题栏结构线略明显一档，
+         既能区分标题与列表，又不会在纯黑背景上形成割裂感。 -->
+    <color name="divider">#1A1F26</color>
+    <color name="divider_strong">#232A33</color>
+    <color name="chip_bg">#252C37</color>
+    <color name="error">#FF5252</color>
+</resources>

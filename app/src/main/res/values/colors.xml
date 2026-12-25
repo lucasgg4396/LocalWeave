@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="primary">#1F5B8A</color>
+    <color name="primary_dark">#163F60</color>
+    <color name="accent">#2E7DBF</color>
+    <color name="window_bg">#FFFFFF</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="text_primary">#1B1F24</color>
+    <color name="text_secondary">#5D6673</color>
+    <color name="divider">#E2E6EB</color>
+    <!-- 标题栏底部的结构分隔线，比列表行间线略明显一档以区分层级。 -->
+    <color name="divider_strong">#D8DDE3</color>
+    <color name="chip_bg">#E7EEF5</color>
+    <color name="error">#B3261E</color>
+</resources>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 二级页面入口指示：实心右向箭头，颜色跟随主题次级文字色。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="14dp"
+    android:height="14dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="@color/text_secondary"
+        android:pathData="M10,6 L8.59,7.41 13.17,12 l-4.58,4.59 L10,18 l6,-6z" />
+</vector>

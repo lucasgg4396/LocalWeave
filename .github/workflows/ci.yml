@@ -1,0 +1,35 @@
+# Runs on every branch push and pull request: unit tests, lint and a debug build.
+# Anyone should be able to build and verify this project without release secrets.
+#
+# Tag pushes are excluded on purpose: the tagged commit was already verified by
+# the CI run on its branch, so tagging would otherwise duplicate the same run.
+# Docs-only pushes are skipped to keep the run list short; pull requests always
+# run, so a required status check can never stay "waiting to be reported".
+name: CI
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - '.gitignore'
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests, lint and debug build
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug

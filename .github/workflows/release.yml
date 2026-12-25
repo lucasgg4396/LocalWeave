@@ -1,0 +1,125 @@
+# Builds, signs and verifies the APK for an existing version tag, then creates a
+# draft release with the APK, its SHA-256 and release.json. Publishing the draft
+# makes it the latest release. The APK is built unsigned by Gradle and signed
+# here with the release keystore from repository secrets; the signing
+# certificate SHA-256 (a public value) must match the configured distribution
+# identity.
+name: Prepare release draft
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing version tag, such as v1.0.0
+        required: true
+        type: string
+      release_body:
+        description: Optional bilingual release body; leave empty to reuse the CHANGELOG entry (Chinese bullets, blank line, English bullets, 3-5 each)
+        required: false
+        default: ''
+        type: string
+      artifact_only:
+        description: Upload the verified files without creating a GitHub release
+        default: false
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: release-${{ inputs.tag }}
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: write
+    env:
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Validate tagged source and release identity
+        env:
+          RELEASE_BODY: ${{ inputs.release_body }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          release_dir="$RUNNER_TEMP/release"
+          mkdir -p "$release_dir"
+          notes="$release_dir/release-notes.md"
+          # A filled-in body wins; an empty one falls back to the CHANGELOG entry below.
+          if [ -n "${RELEASE_BODY//[[:space:]]/}" ]; then
+            python3 scripts/release.py check-body <<< "$RELEASE_BODY"
+            printf '%s\n' "$RELEASE_BODY" > "$notes"
+          fi
+          git merge-base --is-ancestor "refs/tags/$RELEASE_TAG^{commit}" origin/main
+          python3 scripts/release.py identity --tag "$RELEASE_TAG" --output "$release_dir" \
+            --notes "$release_dir/changelog-notes.md"
+          if [ ! -s "$notes" ]; then
+            cp "$release_dir/changelog-notes.md" "$notes"
+          fi
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo 'A release or draft already exists for this tag; its assets will not be replaced'; exit 1
+          fi
+      - name: Build unsigned release APK
+        # Windows 提交可能丢失 gradlew 的可执行位，用 bash 直接调用以绕过。
+        run: bash gradlew --no-daemon :app:assembleRelease
+      - name: Sign and verify final APK, write release.json
+        env:
+          SIGNING_KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
+          SIGNING_ALIAS: ${{ secrets.SIGNING_ALIAS }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_CERT_SHA256: ${{ secrets.SIGNING_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f "$RUNNER_TEMP/release.jks"' EXIT
+          for name in SIGNING_KEYSTORE_BASE64 SIGNING_ALIAS SIGNING_STORE_PASSWORD SIGNING_KEY_PASSWORD SIGNING_CERT_SHA256; do
+            if [ -z "${!name:-}" ]; then echo "Missing release configuration: $name"; exit 1; fi
+          done
+          echo "$SIGNING_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          chmod 600 "$RUNNER_TEMP/release.jks"
+          # Use the same stable build-tools version for signing and verification.
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          test -x "$tools/apksigner"
+          sdk="$RUNNER_TEMP/release-sdk"
+          mkdir -p "$sdk/build-tools" "$sdk/cmdline-tools"
+          ln -s "$tools" "$sdk/build-tools/35.0.0"
+          ln -s "$ANDROID_HOME/cmdline-tools/latest" "$sdk/cmdline-tools/latest"
+          apk="$RUNNER_TEMP/release/localweave-${RELEASE_TAG#v}.apk"
+          "$tools/zipalign" -P 16 -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/release.jks" --ks-key-alias "$SIGNING_ALIAS" \
+            --ks-pass env:SIGNING_STORE_PASSWORD --key-pass env:SIGNING_KEY_PASSWORD --out "$apk" "$RUNNER_TEMP/aligned.apk"
+          "$tools/apksigner" verify --print-certs "$apk"
+          python3 scripts/release.py verify-apk --identity "$RUNNER_TEMP/release/identity.json" --apk "$apk" \
+            --sdk "$sdk" --certificate "$SIGNING_CERT_SHA256"
+      - name: Upload verified release files
+        if: inputs.artifact_only
+        uses: actions/upload-artifact@v4
+        with:
+          name: localweave-${{ inputs.tag }}
+          if-no-files-found: error
+          path: |
+            ${{ runner.temp }}/release/*.apk
+            ${{ runner.temp }}/release/*.sha256
+            ${{ runner.temp }}/release/release.json
+            ${{ runner.temp }}/release/release-notes.md
+      - name: Create draft release with the APK and release.json
+        if: ${{ !inputs.artifact_only }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
+          release_dir="$RUNNER_TEMP/release"
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft "${flags[@]}" \
+            --notes-file "$release_dir/release-notes.md" \
+            "$release_dir/"*.apk "$release_dir/"*.sha256 "$release_dir/release.json"
