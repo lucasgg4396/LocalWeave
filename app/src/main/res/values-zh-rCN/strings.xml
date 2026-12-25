@@ -195,6 +195,8 @@
     <string name="battery_optimization">后台运行</string>
     <string name="battery_optimization_on">已无电池限制，点击可修改</string>
     <string name="battery_optimization_off">受电池限制，点击设为无限制</string>
+    <string name="battery_restore_message">当前已是无电池限制。旧版系统不允许应用自行恢复限制，接下来会打开系统电池优化列表，请在其中找到 LocalWeave 并选择「优化」。</string>
+    <string name="battery_restore_open">打开列表</string>
     <string name="permissions_entry">授权入口</string>
     <string name="permissions_summary">%1$s · %2$s</string>
     <string name="permission_storage">存储权限</string>

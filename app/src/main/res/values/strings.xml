@@ -197,6 +197,8 @@
     <string name="battery_optimization">Background running</string>
     <string name="battery_optimization_on">Battery restrictions removed · tap to change</string>
     <string name="battery_optimization_off">Limited by battery settings · tap to remove limits</string>
+    <string name="battery_restore_message">Battery access is currently unrestricted. Older Android versions do not allow apps to undo this themselves, so the system list will open — pick LocalWeave there and choose Optimize.</string>
+    <string name="battery_restore_open">Open list</string>
     <string name="permissions_entry">Permissions</string>
     <string name="permissions_summary">%1$s · %2$s</string>
     <string name="permission_storage">Storage access</string>

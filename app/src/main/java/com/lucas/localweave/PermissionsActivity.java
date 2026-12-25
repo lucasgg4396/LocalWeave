@@ -1,6 +1,7 @@
 package com.lucas.localweave;
 
 import android.Manifest;
+import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -92,19 +93,24 @@ public class PermissionsActivity extends BaseActivity {
 
     /** 进入本应用的省电策略页：已设置时也能在这里改回受限，不做拦截。 */
     private void openBatterySettings() {
-        if (batteryUnrestricted() && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            // 旧系统对已无限制的应用会直接结束该页面，改去电池优化列表让用户改回来
-            openBatteryOptimizationList();
-            return;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R || !batteryUnrestricted()) {
+            // Android 11+ 是厂商的省电策略页；旧系统未设置时是系统确认框，都是一次点击
+            try {
+                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName())));
+                return;
+            } catch (RuntimeException ignored) {
+                // 少数机型没有该页面，退到电池优化列表
+            }
         }
-        try {
-            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:" + getPackageName())));
-            return;
-        } catch (RuntimeException ignored) {
-            // 少数机型没有该页面，退到电池优化列表
-        }
-        openBatteryOptimizationList();
+        // 旧系统已无限制时无法用 API 撤销，只能说明清楚再进电池优化列表
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.battery_optimization)
+                .setMessage(R.string.battery_restore_message)
+                .setPositiveButton(R.string.battery_restore_open,
+                        (dialog, which) -> openBatteryOptimizationList())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void openBatteryOptimizationList() {
