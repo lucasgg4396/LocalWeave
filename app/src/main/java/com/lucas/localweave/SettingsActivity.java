@@ -1,8 +1,12 @@
 package com.lucas.localweave;
 
+import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
+import android.os.PowerManager;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
@@ -65,6 +69,8 @@ public class SettingsActivity extends BaseActivity {
                     settings.setLanguage(LANGUAGE_VALUES[which]);
                     recreate();
                 });
+        linkRow(R.string.permissions_entry, permissionsSummary(),
+                () -> startActivity(new Intent(this, PermissionsActivity.class)));
         linkRow(R.string.auto_lock, autoLockSummary(), this::openAutoLockPicker);
         linkRow(R.string.clipboard_timeout,
                 quantity(R.plurals.seconds, settings.getClipboardSeconds()),
@@ -139,6 +145,23 @@ public class SettingsActivity extends BaseActivity {
         segment.setSelectedIndex(selected);
         segment.setOnSelectedListener(action::onChoice);
         addRow(row);
+    }
+
+    private String permissionsSummary() {
+        boolean storage;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            storage = Environment.isExternalStorageManager();
+        } else {
+            storage = checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+                    == PackageManager.PERMISSION_GRANTED;
+        }
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        boolean battery = power != null && power.isIgnoringBatteryOptimizations(getPackageName());
+        return getString(R.string.permissions_summary,
+                getString(storage ? R.string.permission_storage_state_on
+                        : R.string.permission_storage_state_off),
+                getString(battery ? R.string.permission_battery_state_on
+                        : R.string.permission_battery_state_off));
     }
 
     private String versionName() {

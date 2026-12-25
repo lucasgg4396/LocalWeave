@@ -1,0 +1,133 @@
+package com.lucas.localweave;
+
+import android.Manifest;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Environment;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.view.View;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+/** 授权入口：集中管理「所有文件访问」与「后台运行」两项系统授权，允许随时开或关。 */
+public class PermissionsActivity extends BaseActivity {
+    private static final int REQUEST_STORAGE = 1;
+
+    private LinearLayout container;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        setTitle(R.string.permissions_entry);
+        setContentView(R.layout.activity_settings);
+        container = findViewById(R.id.settings_container);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        rebuild();
+    }
+
+    private void rebuild() {
+        container.removeAllViews();
+        row(R.string.permission_storage, getString(storageGranted()
+                ? R.string.permission_storage_on : R.string.permission_storage_off),
+                this::openStorageAccess);
+        row(R.string.battery_optimization, getString(batteryUnrestricted()
+                ? R.string.battery_optimization_on : R.string.battery_optimization_off),
+                this::openBatterySettings);
+    }
+
+    private boolean storageGranted() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            return Environment.isExternalStorageManager();
+        }
+        return checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private boolean batteryUnrestricted() {
+        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
+        return power != null && power.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    /** 已授权时同样进入系统页，用户可在那里关闭开关。 */
+    private void openStorageAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                        Uri.parse("package:" + getPackageName())));
+            } catch (RuntimeException e) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+                } catch (RuntimeException ignored) {
+                    Toast.makeText(this, R.string.system_settings_unavailable,
+                            Toast.LENGTH_LONG).show();
+                }
+            }
+            return;
+        }
+        if (storageGranted()) {
+            openAppDetails();
+            return;
+        }
+        requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQUEST_STORAGE);
+    }
+
+    private void openAppDetails() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.system_settings_unavailable, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    /** 未设置时直接申请无限制；已设置时进入优化列表，允许用户手动恢复限制。 */
+    private void openBatterySettings() {
+        if (!batteryUnrestricted()) {
+            try {
+                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                        Uri.parse("package:" + getPackageName())));
+                return;
+            } catch (RuntimeException ignored) {
+                // 少数机型不支持直接申请，退到优化列表
+            }
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.system_settings_unavailable, Toast.LENGTH_LONG).show();
+        }
+    }
+
+    private void row(int title, CharSequence summary, Runnable action) {
+        View view = getLayoutInflater().inflate(R.layout.item_setting, container, false);
+        ((TextView) view.findViewById(R.id.setting_title)).setText(title);
+        ((TextView) view.findViewById(R.id.setting_summary)).setText(summary);
+        view.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
+        view.setOnClickListener(v -> action.run());
+        container.addView(view);
+
+        View divider = new View(this);
+        divider.setBackgroundResource(R.color.divider);
+        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
+        container.addView(divider, new LinearLayout.LayoutParams(-1, height));
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions,
+            int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQUEST_STORAGE) {
+            rebuild();
+        }
+    }
+}

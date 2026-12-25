@@ -11,7 +11,6 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
-import android.os.PowerManager;
 import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -150,10 +149,6 @@ public class HomeActivity extends BaseActivity {
                 new Intent(this, ShareSettingsActivity.class));
         addRow(R.string.lan_title, getString(R.string.lan_summary),
                 new Intent(this, LanBrowseActivity.class));
-        addRowAction(R.string.battery_optimization,
-                getString(isBatteryUnrestricted()
-                        ? R.string.battery_optimization_on : R.string.battery_optimization_off),
-                this::requestBatteryUnrestricted);
         addRow(R.string.settings, null, new Intent(this, SettingsActivity.class));
     }
 
@@ -178,30 +173,6 @@ public class HomeActivity extends BaseActivity {
         divider.setBackgroundResource(R.color.divider);
         int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
         container.addView(divider, new LinearLayout.LayoutParams(-1, height));
-    }
-
-    private boolean isBatteryUnrestricted() {
-        PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
-        return power != null && power.isIgnoringBatteryOptimizations(getPackageName());
-    }
-
-    /** 共享依赖前台服务常驻，这里直接申请「无电池限制」，失败再退到电池优化列表。 */
-    private void requestBatteryUnrestricted() {
-        if (isBatteryUnrestricted()) {
-            Toast.makeText(this, R.string.battery_optimization_on, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        try {
-            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                    Uri.parse("package:" + getPackageName())));
-        } catch (RuntimeException e) {
-            try {
-                startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
-            } catch (RuntimeException ignored) {
-                Toast.makeText(this, R.string.system_settings_unavailable,
-                        Toast.LENGTH_LONG).show();
-            }
-        }
     }
 
     private void toggleSharing() {
