@@ -200,7 +200,13 @@
     <string name="battery_restore_message">Battery access is currently unrestricted. Older Android versions do not allow apps to undo this themselves, so the system list will open — pick LocalWeave there and choose Optimize.</string>
     <string name="battery_restore_open">Open list</string>
     <string name="permissions_entry">Permissions</string>
-    <string name="permissions_summary">%1$s · %2$s</string>
+    <string name="permissions_summary">%1$s · %2$s · %3$s</string>
+    <string name="permission_install">Install apps</string>
+    <string name="permission_install_on">Allowed to install apps · tap to manage</string>
+    <string name="permission_install_off">Not allowed to install apps · tap to enable</string>
+    <string name="permission_install_legacy">Controlled by system security settings · tap to open</string>
+    <string name="permission_install_state_on">Install allowed</string>
+    <string name="permission_install_state_off">Install blocked</string>
     <string name="permission_storage">Storage access</string>
     <string name="permission_storage_on">All files access granted · tap to manage</string>
     <string name="permission_storage_off">All files access is off · tap to enable</string>

@@ -43,6 +43,12 @@ public class PermissionsActivity extends BaseActivity {
         row(R.string.battery_optimization, getString(batteryUnrestricted()
                 ? R.string.battery_optimization_on : R.string.battery_optimization_off),
                 this::openBatterySettings);
+        row(R.string.permission_install,
+                getString(Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                        ? R.string.permission_install_legacy
+                        : installAllowed() ? R.string.permission_install_on
+                                : R.string.permission_install_off),
+                this::openInstallAccess);
     }
 
     private boolean storageGranted() {
@@ -56,6 +62,32 @@ public class PermissionsActivity extends BaseActivity {
     private boolean batteryUnrestricted() {
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         return power != null && power.isIgnoringBatteryOptimizations(getPackageName());
+    }
+
+    /** Android 8 起按应用授予「安装未知应用」，更新安装包时需要它。 */
+    private boolean installAllowed() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || getPackageManager().canRequestPackageInstalls();
+    }
+
+    private void openInstallAccess() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:" + getPackageName())));
+                return;
+            } catch (RuntimeException ignored) {
+                // 部分机型没有该页面，退到应用详情
+            }
+            openAppDetails();
+            return;
+        }
+        // Android 8 以下没有按应用开关，全局「未知来源」在安全设置里
+        try {
+            startActivity(new Intent(Settings.ACTION_SECURITY_SETTINGS));
+        } catch (RuntimeException e) {
+            openAppDetails();
+        }
     }
 
     /** 已授权时同样进入系统页，用户可在那里关闭开关。 */

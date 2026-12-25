@@ -198,7 +198,13 @@
     <string name="battery_restore_message">当前已是无电池限制。旧版系统不允许应用自行恢复限制，接下来会打开系统电池优化列表，请在其中找到 LocalWeave 并选择「优化」。</string>
     <string name="battery_restore_open">打开列表</string>
     <string name="permissions_entry">授权入口</string>
-    <string name="permissions_summary">%1$s · %2$s</string>
+    <string name="permissions_summary">%1$s · %2$s · %3$s</string>
+    <string name="permission_install">安装应用</string>
+    <string name="permission_install_on">已允许安装应用，点击可管理</string>
+    <string name="permission_install_off">未允许安装应用，点击前往开启</string>
+    <string name="permission_install_legacy">由系统安全设置统一控制，点击前往</string>
+    <string name="permission_install_state_on">可安装应用</string>
+    <string name="permission_install_state_off">禁止安装</string>
     <string name="permission_storage">存储权限</string>
     <string name="permission_storage_on">已授权所有文件访问，点击可管理</string>
     <string name="permission_storage_off">未授权所有文件访问，点击前往开启</string>

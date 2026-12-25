@@ -157,11 +157,15 @@ public class SettingsActivity extends BaseActivity {
         }
         PowerManager power = (PowerManager) getSystemService(POWER_SERVICE);
         boolean battery = power != null && power.isIgnoringBatteryOptimizations(getPackageName());
+        boolean install = Build.VERSION.SDK_INT < Build.VERSION_CODES.O
+                || getPackageManager().canRequestPackageInstalls();
         return getString(R.string.permissions_summary,
                 getString(storage ? R.string.permission_storage_state_on
                         : R.string.permission_storage_state_off),
                 getString(battery ? R.string.permission_battery_state_on
-                        : R.string.permission_battery_state_off));
+                        : R.string.permission_battery_state_off),
+                getString(install ? R.string.permission_install_state_on
+                        : R.string.permission_install_state_off));
     }
 
     private String versionName() {
