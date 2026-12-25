@@ -92,6 +92,11 @@ public class PermissionsActivity extends BaseActivity {
 
     /** 进入本应用的省电策略页：已设置时也能在这里改回受限，不做拦截。 */
     private void openBatterySettings() {
+        if (batteryUnrestricted() && Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            // 旧系统对已无限制的应用会直接结束该页面，改去电池优化列表让用户改回来
+            openBatteryOptimizationList();
+            return;
+        }
         try {
             startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
                     Uri.parse("package:" + getPackageName())));
@@ -99,6 +104,10 @@ public class PermissionsActivity extends BaseActivity {
         } catch (RuntimeException ignored) {
             // 少数机型没有该页面，退到电池优化列表
         }
+        openBatteryOptimizationList();
+    }
+
+    private void openBatteryOptimizationList() {
         try {
             startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
         } catch (RuntimeException e) {
