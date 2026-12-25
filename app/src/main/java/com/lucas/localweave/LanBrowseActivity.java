@@ -103,10 +103,10 @@ public class LanBrowseActivity extends BaseActivity {
     private void scanSmb(final int token) {
         SmbDiscovery.scan(new SmbDiscovery.ScanCallback() {
             @Override
-            public void onHost(String address) {
+            public void onHost(String address, String name) {
                 runOnUiThread(() -> {
                     if (token == scanToken) {
-                        addSmbHost(address);
+                        addSmbHost(address, name);
                     }
                 });
             }
@@ -126,17 +126,19 @@ public class LanBrowseActivity extends BaseActivity {
         });
     }
 
-    private void addSmbHost(String address) {
+    private void addSmbHost(String address, String name) {
         if (selfAddresses.contains(address)) {
             return;
         }
+        String title = name == null || name.isEmpty() ? address : name;
         View row = getLayoutInflater().inflate(R.layout.item_setting, smbContainer, false);
         row.setTag(address);
-        ((TextView) row.findViewById(R.id.setting_title)).setText(address);
-        ((TextView) row.findViewById(R.id.setting_summary)).setText(R.string.lan_smb_summary);
+        ((TextView) row.findViewById(R.id.setting_title)).setText(title);
+        ((TextView) row.findViewById(R.id.setting_summary)).setText(
+                getString(R.string.lan_smb_summary, address));
         row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
         row.setOnClickListener(v -> startActivity(
-                SmbBrowserActivity.intent(this, address, address)));
+                SmbBrowserActivity.intent(this, title, address)));
         smbContainer.addView(row);
         View divider = new View(this);
         divider.setBackgroundResource(R.color.divider);

@@ -226,7 +226,7 @@
     <string name="lan_smb_scanning">Scanning computers…</string>
     <string name="lan_smb_none">No computer shares found</string>
     <string name="lan_smb_found">%1$d computer(s)</string>
-    <string name="lan_smb_summary">Windows shares · tap to browse</string>
+    <string name="lan_smb_summary">%1$s · Windows shares · tap to browse</string>
     <string name="smb_no_shares">No visible shares</string>
     <string name="smb_manual_share">Enter share name…</string>
     <string name="smb_manual_hint">For example Users</string>

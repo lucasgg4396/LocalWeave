@@ -264,7 +264,7 @@ public class SmbBrowserActivity extends BaseActivity {
     }
 
     private void addRow(CharSequence title, CharSequence summary, Runnable action) {
-        View row = getLayoutInflater().inflate(R.layout.item_setting, container, false);
+        View row = getLayoutInflater().inflate(R.layout.item_browser, container, false);
         ((TextView) row.findViewById(R.id.setting_title)).setText(title);
         TextView summaryView = row.findViewById(R.id.setting_summary);
         if (summary == null) {

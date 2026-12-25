@@ -12,6 +12,7 @@ LocalWeave 是一个局域网文件共享应用，原生 Android 实现（Java +
 - 复制敏感内容使用 `ClipboardHelper.copySensitive`，清理时长取自 `LocalWeaveApp.get().settings().getClipboardSeconds()`。
 - 新增或改动界面文案时同时更新 `values/strings.xml` 与 `values-zh-rCN/strings.xml`，深浅色资源分别在 `values/` 与 `values-night/` 中维护。
 - 不要随意改动 `applicationId`、`namespace` 与已有签名配置；变更包名会影响已安装应用的数据与升级路径。
+- 做commit操作时，要让用户确认，而不是直接commit。
 
 ## 构建与检查
 

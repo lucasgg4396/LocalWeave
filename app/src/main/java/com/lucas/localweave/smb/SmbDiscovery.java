@@ -16,7 +16,7 @@ public final class SmbDiscovery {
     private static final int CONNECT_TIMEOUT_MS = 400;
 
     public interface ScanCallback {
-        void onHost(String address);
+        void onHost(String address, String name);
 
         void onComplete();
     }
@@ -35,7 +35,7 @@ public final class SmbDiscovery {
                 for (String target : targets) {
                     pool.execute(() -> {
                         if (isOpen(target)) {
-                            callback.onHost(target);
+                            callback.onHost(target, NbnsResolver.lookup(target));
                         }
                     });
                 }
