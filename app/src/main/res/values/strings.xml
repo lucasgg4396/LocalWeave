@@ -147,4 +147,54 @@
     <string name="system_entry_app_details">App info</string>
     <string name="system_entry_developer">Developer options</string>
     <string name="system_settings_unavailable">This system settings page is unavailable</string>
+
+    <!-- Sharing -->
+    <string name="home_status_running">Sharing is on</string>
+    <string name="home_status_stopped">Sharing is off</string>
+    <string name="home_address_hint">Open this address in Windows Explorer (or any FTP client) on the same network. Tap to copy.</string>
+    <string name="home_no_network">Not connected to a network</string>
+    <string name="home_start">Start sharing</string>
+    <string name="home_stop">Stop sharing</string>
+    <string name="share_settings">Sharing</string>
+    <string name="share_root">Shared folder</string>
+    <string name="share_port">Port</string>
+    <string name="share_write_section">Write access</string>
+    <string name="share_root_itself">Shared folder root</string>
+    <string name="share_root_itself_summary">Create or delete files directly in the shared folder</string>
+    <string name="share_write_all">All folders writable</string>
+    <string name="share_write_partial">Some folders writable</string>
+    <string name="share_write_none">All folders read-only</string>
+    <string name="share_write_badge_on">Writable</string>
+    <string name="share_write_badge_off">Read-only</string>
+    <string name="share_write_hint">Each shared folder keeps its own write settings, so switching folders never mixes them up. The master switch and the per-folder switches combine with OR: any of them on means writable. While the master switch is on, the rows below are disabled and the dot on the right shows the effective state.</string>
+    <string name="share_permission_title">All files access required</string>
+    <string name="share_permission_message">Sharing the whole storage needs the “All files access” permission. Turn it on in system settings, then come back and start sharing again.</string>
+    <string name="share_permission_open">Open settings</string>
+    <string name="share_permission_missing">This system does not provide the permission page</string>
+    <string name="share_error_port">Cannot listen on the port: %1$s</string>
+    <string name="share_notification_channel">File sharing</string>
+    <string name="share_notification_title">LocalWeave is sharing</string>
+
+    <!-- Folder picker -->
+    <string name="folder_picker_title">Choose folder</string>
+    <string name="folder_choose">Use this folder</string>
+    <string name="folder_parent">.. (parent folder)</string>
+    <string name="folder_empty">No subfolders</string>
+    <string name="folder_unreadable">Cannot read this folder</string>
+
+    <!-- LAN -->
+    <string name="lan_title">Nearby devices</string>
+    <string name="lan_summary">Find shared folders on this network</string>
+    <string name="lan_refresh">Rescan</string>
+    <string name="lan_scanning">Scanning…</string>
+    <string name="lan_none">No shared devices found</string>
+    <string name="lan_found">%1$d device(s) found</string>
+    <string name="lan_source_localweave">LocalWeave</string>
+    <string name="lan_source_ftp">FTP</string>
+    <string name="lan_not_sharing">%1$s · not sharing</string>
+    <string name="remote_loading">Loading…</string>
+    <string name="remote_empty">Empty folder</string>
+    <string name="remote_downloading">Downloading %1$s…</string>
+    <string name="remote_saved">Saved to %1$s</string>
+    <string name="remote_error">Failed: %1$s</string>
 </resources>

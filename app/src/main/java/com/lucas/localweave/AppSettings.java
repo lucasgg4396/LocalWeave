@@ -3,6 +3,8 @@ package com.lucas.localweave;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.io.File;
+
 /** 仅保存非敏感的应用配置。 */
 public final class AppSettings {
     public static final String APPEARANCE_SYSTEM = "system";
@@ -16,7 +18,18 @@ public final class AppSettings {
     public static final int AUTO_LOCK_IMMEDIATE = 0;
     public static final int AUTO_LOCK_NEVER = -1;
 
+    /** FTP 默认端口：21 需要 root，普通应用改用 2121。 */
+    public static final int DEFAULT_FTP_PORT = 2121;
+
     private static final String PREFS = "app_settings";
+    private static final String KEY_FTP_PORT = "ftp_port";
+    private static final String KEY_SHARE_ROOT = "share_root";
+    private static final String KEY_WRITABLE_TOPS = "writable_tops";
+    private static final String KEY_WRITE_ALL_ROOTS = "write_all_roots";
+    /** 旧版本的全局写入开关，仅用于升级迁移。 */
+    private static final String KEY_WRITE_ALL = "write_all_enabled";
+    /** 旧版本给“共享目录本身”用的占位名。 */
+    private static final String LEGACY_ROOT_KEY = "@root";
     private static final String KEY_APPEARANCE = "appearance";
     private static final String KEY_LANGUAGE = "language";
     private static final String KEY_AUTO_LOCK_SECONDS = "auto_lock_seconds";
@@ -38,6 +51,112 @@ public final class AppSettings {
 
     public String getAppearance() {
         return preferences.getString(KEY_APPEARANCE, APPEARANCE_SYSTEM);
+    }
+
+    public int getFtpPort() {
+        return preferences.getInt(KEY_FTP_PORT, DEFAULT_FTP_PORT);
+    }
+
+    public void setFtpPort(int port) {
+        preferences.edit().putInt(KEY_FTP_PORT, port).apply();
+    }
+
+    /** 共享根目录，默认整块内部存储；读取不到时退回应用外部目录。 */
+    public String getShareRoot() {
+        String fallback = android.os.Environment.getExternalStorageDirectory().getAbsolutePath();
+        String value = preferences.getString(KEY_SHARE_ROOT, fallback);
+        return value == null || value.isEmpty() ? fallback : value;
+    }
+
+    public void setShareRoot(String path) {
+        preferences.edit().putString(KEY_SHARE_ROOT, path).apply();
+    }
+
+    /**
+     * 允许从电脑写入的 key 集合（共享根绝对路径 + 一级文件夹名，根自身以结尾斜杠区分）。
+     * 早期版本只存纯名字，这里检测到旧格式时按当前共享根一次性迁移。
+     */
+    public java.util.Set<String> getWritableTops() {
+        java.util.Set<String> stored = readWritableTops();
+        boolean legacy = false;
+        for (String value : stored) {
+            if (!value.startsWith("/")) {
+                legacy = true;
+                break;
+            }
+        }
+        if (!legacy) {
+            return stored;
+        }
+        String root = trimSlash(getShareRoot());
+        java.util.Set<String> migrated = new java.util.LinkedHashSet<>();
+        for (String value : stored) {
+            migrated.add(LEGACY_ROOT_KEY.equals(value) ? root + "/" : root + "/" + value);
+        }
+        setWritableTops(migrated);
+        return migrated;
+    }
+
+    private java.util.Set<String> readWritableTops() {
+        java.util.Set<String> stored =
+                preferences.getStringSet(KEY_WRITABLE_TOPS, java.util.Collections.emptySet());
+        return stored == null ? new java.util.LinkedHashSet<>() : new java.util.LinkedHashSet<>(stored);
+    }
+
+    private static String trimSlash(String path) {
+        String value = path;
+        while (value.length() > 1 && value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        return value;
+    }
+
+    public void setWritableTops(java.util.Set<String> tops) {
+        preferences.edit()
+                .putStringSet(KEY_WRITABLE_TOPS, new java.util.LinkedHashSet<>(tops))
+                .apply();
+    }
+
+    /** 写入总开关：按共享根分别保存，切换共享目录时各自独立、不会互相穿透。 */
+    public boolean isWriteAllEnabled() {
+        return isWriteAllEnabled(new File(getShareRoot()));
+    }
+
+    public boolean isWriteAllEnabled(File root) {
+        return readWriteAllRoots().contains(rootKeyOf(root.getAbsolutePath()));
+    }
+
+    public void setWriteAllEnabled(boolean enabled) {
+        String key = rootKeyOf(getShareRoot());
+        java.util.Set<String> roots = readWriteAllRoots();
+        boolean changed = enabled ? roots.add(key) : roots.remove(key);
+        if (changed) {
+            preferences.edit()
+                    .putStringSet(KEY_WRITE_ALL_ROOTS, new java.util.LinkedHashSet<>(roots))
+                    .apply();
+        }
+    }
+
+    private java.util.Set<String> readWriteAllRoots() {
+        java.util.Set<String> stored =
+                preferences.getStringSet(KEY_WRITE_ALL_ROOTS, java.util.Collections.emptySet());
+        java.util.Set<String> result = stored == null
+                ? new java.util.LinkedHashSet<>() : new java.util.LinkedHashSet<>(stored);
+        // 旧版本只存一个全局布尔，升级时并入当前共享根。
+        if (preferences.contains(KEY_WRITE_ALL)) {
+            if (preferences.getBoolean(KEY_WRITE_ALL, false)) {
+                result.add(rootKeyOf(getShareRoot()));
+                preferences.edit()
+                        .putStringSet(KEY_WRITE_ALL_ROOTS, new java.util.LinkedHashSet<>(result))
+                        .apply();
+            }
+            preferences.edit().remove(KEY_WRITE_ALL).apply();
+        }
+        return result;
+    }
+
+    private static String rootKeyOf(String path) {
+        return trimSlash(path) + "/";
     }
 
     public void setAppearance(String value) {

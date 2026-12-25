@@ -145,4 +145,54 @@
     <string name="system_entry_app_details">应用信息</string>
     <string name="system_entry_developer">开发者选项</string>
     <string name="system_settings_unavailable">该系统未提供对应的设置页面</string>
+
+    <!-- 文件共享 -->
+    <string name="home_status_running">正在共享</string>
+    <string name="home_status_stopped">未开始共享</string>
+    <string name="home_address_hint">在同一网络的 Windows 资源管理器（或任意 FTP 客户端）中打开上面的地址即可访问。点击地址可复制。</string>
+    <string name="home_no_network">未连接网络</string>
+    <string name="home_start">开始共享</string>
+    <string name="home_stop">停止共享</string>
+    <string name="share_settings">共享设置</string>
+    <string name="share_root">共享目录</string>
+    <string name="share_port">端口</string>
+    <string name="share_write_section">写入权限</string>
+    <string name="share_root_itself">共享目录本身</string>
+    <string name="share_root_itself_summary">可直接在共享目录下新建、删除文件</string>
+    <string name="share_write_all">全部文件夹可写</string>
+    <string name="share_write_partial">部分文件夹可写</string>
+    <string name="share_write_none">全部文件夹只读</string>
+    <string name="share_write_badge_on">可写</string>
+    <string name="share_write_badge_off">只读</string>
+    <string name="share_write_hint">每个共享目录单独保存自己的写权限设置，切换目录互不影响。总开关与逐项开关是「或」关系：任一开启即可写；总开关开启时下方开关只禁用，右侧圆点显示当前实际是否可写。</string>
+    <string name="share_permission_title">需要所有文件访问权限</string>
+    <string name="share_permission_message">共享整个存储需要“所有文件访问权限”。请在系统设置中开启后返回，再次点击开始共享。</string>
+    <string name="share_permission_open">去设置</string>
+    <string name="share_permission_missing">该系统未提供该权限页面</string>
+    <string name="share_error_port">端口无法监听：%1$s</string>
+    <string name="share_notification_channel">文件共享</string>
+    <string name="share_notification_title">LocalWeave 正在共享</string>
+
+    <!-- 目录选择 -->
+    <string name="folder_picker_title">选择文件夹</string>
+    <string name="folder_choose">使用此文件夹</string>
+    <string name="folder_parent">..（上一级）</string>
+    <string name="folder_empty">没有子文件夹</string>
+    <string name="folder_unreadable">无法读取该文件夹</string>
+
+    <!-- 局域网 -->
+    <string name="lan_title">局域网设备</string>
+    <string name="lan_summary">搜索本网络的共享文件夹</string>
+    <string name="lan_refresh">重新搜索</string>
+    <string name="lan_scanning">正在搜索…</string>
+    <string name="lan_none">未发现共享设备</string>
+    <string name="lan_found">发现 %1$d 台设备</string>
+    <string name="lan_source_localweave">LocalWeave</string>
+    <string name="lan_source_ftp">FTP</string>
+    <string name="lan_not_sharing">%1$s · 未开启共享</string>
+    <string name="remote_loading">正在加载…</string>
+    <string name="remote_empty">空文件夹</string>
+    <string name="remote_downloading">正在下载 %1$s…</string>
+    <string name="remote_saved">已保存到 %1$s</string>
+    <string name="remote_error">失败：%1$s</string>
 </resources>

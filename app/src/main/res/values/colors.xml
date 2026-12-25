@@ -12,4 +12,12 @@
     <color name="divider_strong">#D8DDE3</color>
     <color name="chip_bg">#E7EEF5</color>
     <color name="error">#B3261E</color>
+    <!-- 共享状态与主按钮：参考 iOS 的绿 / 蓝 / 红，状态文字与按钮底色共用一套语义 -->
+    <color name="state_on">#34C759</color>
+    <color name="state_off">#C7C7CC</color>
+    <color name="action_start">#007AFF</color>
+    <color name="action_stop">#FF3B30</color>
+    <!-- 开关自绘配色：禁用与启用共用同一套颜色，避免总开关切换时整页颜色跳变 -->
+    <color name="switch_thumb_off">#FFFFFF</color>
+    <color name="switch_track_off">#E9E9EB</color>
 </resources>

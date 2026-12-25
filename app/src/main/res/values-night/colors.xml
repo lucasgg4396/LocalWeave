@@ -13,4 +13,12 @@
     <color name="divider_strong">#232A33</color>
     <color name="chip_bg">#252C37</color>
     <color name="error">#FF5252</color>
+    <!-- 深色下同样保持 iOS 语义：绿色提示共享中，蓝色启动、红色停止 -->
+    <color name="state_on">#30D158</color>
+    <color name="state_off">#5B616B</color>
+    <color name="action_start">#0A84FF</color>
+    <color name="action_stop">#FF453A</color>
+    <!-- 深色下开关关闭态的滑块与轨道，同样不随禁用状态变化 -->
+    <color name="switch_thumb_off">#B9BDC5</color>
+    <color name="switch_track_off">#3A3F47</color>
 </resources>

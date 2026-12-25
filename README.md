@@ -1,10 +1,15 @@
 # LocalWeave
 
-局域网文件共享应用。使用原生 Android（Java + XML + Gradle）实现，无第三方运行时依赖。当前版本提供通用界面与访问控制基座——外观、语言、自动锁定、剪贴板清理、防截屏和指纹解锁（应用密码作为回退），文件共享能力在此基础上扩展。
+局域网文件共享应用。使用原生 Android（Java + XML + Gradle）实现，无第三方运行时依赖。在通用界面与访问控制基座（外观、语言、自动锁定、剪贴板清理、防截屏、指纹解锁）之上，提供匿名 FTP 共享、共享目录切换、按顶层文件夹配置的写权限，以及局域网设备发现与浏览。
 
 ## 已包含
 
 - 首页和设置入口
+- 匿名 FTP 共享，一键启停，默认端口 2121，Windows 资源管理器可直接用 `ftp://设备地址:2121` 访问
+- 共享目录可切换（默认整个内部存储），入口在「共享设置」
+- 写权限默认关闭，可按共享根下的一级文件夹单独开启，其余位置保持只读
+- 局域网设备发现：LocalWeave 设备之间用 UDP 广播互发现，另扫描本网段 FTP 端口发现其它服务器
+- 发现后可浏览对方共享目录，并把文件下载到本机 Download/LocalWeave
 - 外观选择，支持跟随系统、浅色、深色
 - 语言选择，支持跟随系统、英语、简体中文
 - 设置持久化和页面重建
@@ -164,6 +169,17 @@ $bt = "$env:ANDROID_HOME\build-tools\35.0.0"
 
 复制敏感内容时调用 `ClipboardHelper.copySensitive`，并将 `LocalWeaveApp.get().settings().getClipboardSeconds()` 的返回值作为清理时间。自动锁定与指纹解锁提供通用界面访问控制，不替代业务数据加密。
 
+## 文件共享
+
+首页的「开始共享」会启动一个匿名 FTP 服务，并在通知栏保持前台服务。电脑端在同一网络打开 `ftp://设备地址:2121`（端口可在「共享设置」调整）即可浏览手机文件，Windows 资源管理器可直接使用。
+
+- 权限：Android 11 起共享整个内部存储需要「所有文件访问权限」（`MANAGE_EXTERNAL_STORAGE`），首次启动共享时按提示到系统设置开启；Android 10 及以下改为申请存储读写权限。
+- 目录：默认共享 `/storage/emulated/0`，可在「共享设置 → 共享目录」切换到其下任意一层。
+- 写入：默认全部只读。写权限按「共享根 + 一级文件夹」保存，每个共享目录各有一套开关，切换目录互不影响。总开关与逐项开关是「或」关系，行尾圆点绿表示可写、灰表示只读。
+- 发现：装了 LocalWeave 的设备之间用 UDP 45999 广播互相发现，并扫描本网段 21/2121 端口识别其它 FTP 服务器；点击设备即可浏览对方目录，文件下载到 `Download/LocalWeave`。
+
+服务端只实现 Windows 资源管理器与常见 FTP 客户端常用的命令（LIST/NLST/MLSD、PASV/EPSV/PORT、RETR/STOR/APPE、DELE/RNFR/RNTO/MKD/RMD、SIZE/MDTM/REST 等），不实现 TLS、用户账号与权限模型。
+
 ## 应用密码
 
 启用指纹解锁时需先设置应用密码，用于指纹不可用（未录入、传感器失效、系统锁屏被移除）时解锁。
@@ -196,6 +212,23 @@ app/src/main/java/com/lucas/localweave/
 ├── AppPassword.java            应用密码派生与校验
 ├── AppSettings.java            设置持久化
 ├── ClipboardHelper.java        剪贴板敏感内容定时清理
+├── ShareService.java           FTP 共享前台服务与通知
+├── ShareSettingsActivity.java  共享目录、端口与写权限
+├── FolderPickerActivity.java   共享目录选择
+├── LanBrowseActivity.java      局域网设备发现
+├── RemoteBrowserActivity.java  浏览其它设备并下载
+├── ftp/
+│   ├── FtpServerManager.java   服务生命周期与状态通知
+│   ├── FtpServerCore.java      控制端口监听与会话管理
+│   ├── FtpSession.java         匿名 FTP 命令处理
+│   ├── FtpPaths.java           虚拟路径与真实路径换算
+│   ├── FtpListing.java         LIST / MLSD 目录项格式
+│   └── FtpWritePolicy.java     按共享根 + 一级项判定的写权限
+├── lan/
+│   ├── LanDiscovery.java       UDP 广播应答与网段扫描
+│   ├── RemoteFtpClient.java    极简只读 FTP 客户端
+│   ├── NetUtils.java           本机地址与扫描范围
+│   └── DiscoveredHost.java     发现结果模型
 └── SegmentedSwitchView.java    设置项分段/滑动开关控件
 
 app/src/main/res/
@@ -212,7 +245,7 @@ app/src/main/res/
 
 ## 范围
 
-当前版本提供通用界面与访问控制（外观、语言、自动锁定、剪贴板清理、防截屏、指纹与应用密码），尚未实现局域网发现、文件传输与业务数据存储。这些能力在 `BaseActivity` 与 `LocalWeaveApp` 的基座上继续扩展。
+当前版本提供通用界面与访问控制（外观、语言、自动锁定、剪贴板清理、防截屏、指纹与应用密码），以及基于匿名 FTP 的文件共享与局域网发现/浏览。尚未实现 SMB 共享浏览、服务端账号与 TLS、业务数据持久化。
 
 ## 许可证
 

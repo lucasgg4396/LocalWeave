@@ -44,6 +44,15 @@ public class SettingsActivity extends BaseActivity {
         rebuild();
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 回到本页时同步共享目录等可能被二级页面改动的配置。
+        if (container != null) {
+            rebuild();
+        }
+    }
+
     private void rebuild() {
         container.removeAllViews();
         segmentRow(R.string.appearance, labels(APPEARANCE_LABELS),
@@ -68,6 +77,8 @@ public class SettingsActivity extends BaseActivity {
                 });
         linkRow(R.string.biometric_unlock, getString(settings.isBiometricEnabled()
                 ? R.string.enabled : R.string.disabled), this::openBiometricSetup);
+        linkRow(R.string.share_settings, settings.getShareRoot(),
+                () -> startActivity(new Intent(this, ShareSettingsActivity.class)));
         linkRow(R.string.system_settings, getString(R.string.system_settings_summary),
                 () -> startActivity(new Intent(this, SystemSettingsActivity.class)));
         linkRow(R.string.about, getString(R.string.app_name) + " " + versionName(),

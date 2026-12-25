@@ -33,11 +33,18 @@
             android:textSize="12sp" />
     </LinearLayout>
 
+    <View
+        android:id="@+id/setting_badge"
+        android:layout_width="8dp"
+        android:layout_height="8dp"
+        android:layout_marginStart="10dp"
+        android:visibility="gone" />
+
     <Switch
         android:id="@+id/setting_switch"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginStart="12dp"
+        android:layout_marginStart="8dp"
         android:visibility="gone" />
 
     <com.lucas.localweave.SegmentedSwitchView

@@ -55,6 +55,7 @@ public class LocalWeaveApp extends Application implements Application.ActivityLi
         }
         locked = settings.isBiometricEnabled();
         registerActivityLifecycleCallbacks(this);
+        com.lucas.localweave.lan.LanDiscovery.startResponder();
     }
 
     private void scheduleAutoLock() {
