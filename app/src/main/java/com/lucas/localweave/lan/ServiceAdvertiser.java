@@ -59,13 +59,49 @@ public final class ServiceAdvertiser {
 
     public void stop() {
         running = false;
-        sendBye();
-        sendByebye();
-        closeQuietly(wsdSocket);
-        closeQuietly(ssdpSocket);
+        MulticastSocket wsd = wsdSocket;
+        MulticastSocket ssdp = ssdpSocket;
         wsdSocket = null;
         ssdpSocket = null;
+        closeQuietly(wsd);
+        closeQuietly(ssdp);
         releaseLock();
+        announceStop();
+    }
+
+    /**
+     * Bye / byebye 用一次性套接字在后台线程补发：
+     * stop 会被前台服务的 onDestroy 在主线程调用，主线程做 UDP 发送会抛 NetworkOnMainThreadException。
+     */
+    private void announceStop() {
+        final String xaddr = xaddr();
+        final String location = location();
+        if (xaddr == null && location == null) {
+            return;
+        }
+        Thread thread = new Thread(() -> {
+            DatagramSocket socket = null;
+            try {
+                InetAddress group = InetAddress.getByName(GROUP);
+                socket = new DatagramSocket();
+                if (xaddr != null) {
+                    send(socket, WsdDocuments.bye(endpoint, xaddr, WsdDocuments.newMessageId(),
+                            instanceId, messageNumber.getAndIncrement()), group, WSD_PORT);
+                }
+                if (location != null) {
+                    String[] targets = {"upnp:rootdevice", udn, UPNP_TYPE};
+                    for (String target : targets) {
+                        send(socket, notifyMessage(location, target, "ssdp:byebye"), group, SSDP_PORT);
+                    }
+                }
+            } catch (IOException ignored) {
+                // 网络已断开时无需通知
+            } finally {
+                closeQuietly(socket);
+            }
+        }, "localweave-advertise-stop");
+        thread.setDaemon(true);
+        thread.start();
     }
 
     /** 接收 Probe/Resolve 并单播应答，另外定期重发 Hello 让新上线的电脑也能看到。 */
@@ -143,21 +179,6 @@ public final class ServiceAdvertiser {
         }
     }
 
-    private void sendBye() {
-        MulticastSocket socket = wsdSocket;
-        String xaddr = xaddr();
-        if (socket == null || xaddr == null) {
-            return;
-        }
-        try {
-            InetAddress group = InetAddress.getByName(GROUP);
-            send(socket, WsdDocuments.bye(endpoint, xaddr, WsdDocuments.newMessageId(),
-                    instanceId, messageNumber.getAndIncrement()), group, WSD_PORT);
-        } catch (IOException ignored) {
-            // 网络已断开
-        }
-    }
-
     /** 应答 SSDP 搜索请求，并提供启动/停止通知。 */
     private void ssdpLoop() {
         MulticastSocket socket = null;
@@ -227,23 +248,6 @@ public final class ServiceAdvertiser {
         String[] targets = {"upnp:rootdevice", udn, UPNP_TYPE};
         for (String target : targets) {
             send(socket, notifyMessage(location, target, "ssdp:alive"), group, SSDP_PORT);
-        }
-    }
-
-    private void sendByebye() {
-        MulticastSocket socket = ssdpSocket;
-        String location = location();
-        if (socket == null || location == null) {
-            return;
-        }
-        try {
-            InetAddress group = InetAddress.getByName(GROUP);
-            String[] targets = {"upnp:rootdevice", udn, UPNP_TYPE};
-            for (String target : targets) {
-                send(socket, notifyMessage(location, target, "ssdp:byebye"), group, SSDP_PORT);
-            }
-        } catch (IOException ignored) {
-            // 网络已断开
         }
     }
 
