@@ -1,8 +1,11 @@
 package com.lucas.localweave;
 
+import android.Manifest;
+import android.app.AlertDialog;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -31,6 +34,8 @@ public class RemoteBrowserActivity extends BaseActivity {
     public static final String EXTRA_NAME = "extra_name";
     public static final String EXTRA_HOST = "extra_host";
     public static final String EXTRA_PORT = "extra_port";
+
+    private static final int REQUEST_WRITE = 1;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Object clientLock = new Object();
@@ -63,7 +68,18 @@ public class RemoteBrowserActivity extends BaseActivity {
         container = findViewById(R.id.remote_container);
         host = getIntent().getStringExtra(EXTRA_HOST);
         port = getIntent().getIntExtra(EXTRA_PORT, 21);
+        requestLegacyWrite();
         load("/");
+    }
+
+    /** Android 10 以下没有分区存储，写公共 Download 需要运行时权限。 */
+    private void requestLegacyWrite() {
+        if (Build.VERSION.SDK_INT < 29
+                && checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                    REQUEST_WRITE);
+        }
     }
 
     @Override
@@ -132,7 +148,7 @@ public class RemoteBrowserActivity extends BaseActivity {
                 if (entry.directory) {
                     load(childOf(path, entry.name));
                 } else {
-                    download(entry.name);
+                    confirmDownload(entry.name, entry.size);
                 }
             });
         }
@@ -157,6 +173,17 @@ public class RemoteBrowserActivity extends BaseActivity {
         divider.setBackgroundResource(R.color.divider);
         int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
         container.addView(divider, new LinearLayout.LayoutParams(-1, height));
+    }
+
+    /** 文件行点击先确认再下载，避免误触直接拉取大文件。 */
+    private void confirmDownload(final String name, long size) {
+        new AlertDialog.Builder(this)
+                .setTitle(name)
+                .setMessage(getString(R.string.remote_download_confirm, formatSize(size)))
+                .setPositiveButton(R.string.remote_download_action,
+                        (dialog, which) -> download(name))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void download(final String name) {
@@ -195,15 +222,26 @@ public class RemoteBrowserActivity extends BaseActivity {
             }
             return Environment.DIRECTORY_DOWNLOADS + "/LocalWeave/" + name;
         }
-        File directory = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "LocalWeave");
-        if (!directory.isDirectory() && !directory.mkdirs()) {
-            throw new IOException("cannot create directory");
-        }
+        File directory = legacyDirectory();
         File target = new File(directory, name);
         try (OutputStream output = new FileOutputStream(target)) {
             client().retrieve(remotePath, output);
         }
         return target.getAbsolutePath();
+    }
+
+    /** Android 10 以下同样落到公共 Download/LocalWeave；没有写权限时退回应用专属目录。 */
+    private File legacyDirectory() throws IOException {
+        File publicDir = new File(Environment.getExternalStoragePublicDirectory(
+                Environment.DIRECTORY_DOWNLOADS), "LocalWeave");
+        if (publicDir.isDirectory() || publicDir.mkdirs()) {
+            return publicDir;
+        }
+        File fallback = new File(getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), "LocalWeave");
+        if (fallback.isDirectory() || fallback.mkdirs()) {
+            return fallback;
+        }
+        throw new IOException("cannot create directory");
     }
 
     private RemoteFtpClient client() throws IOException {

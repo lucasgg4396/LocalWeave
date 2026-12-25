@@ -206,5 +206,7 @@
     <string name="remote_empty">空文件夹</string>
     <string name="remote_downloading">正在下载 %1$s…</string>
     <string name="remote_saved">已保存到 %1$s</string>
+    <string name="remote_download_confirm">%1$s · 保存到 Download/LocalWeave？</string>
+    <string name="remote_download_action">下载</string>
     <string name="remote_error">失败：%1$s</string>
 </resources>
