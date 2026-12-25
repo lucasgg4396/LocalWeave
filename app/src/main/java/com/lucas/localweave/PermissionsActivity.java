@@ -90,16 +90,14 @@ public class PermissionsActivity extends BaseActivity {
         }
     }
 
-    /** 未设置时直接申请无限制；已设置时进入优化列表，允许用户手动恢复限制。 */
+    /** 进入本应用的省电策略页：已设置时也能在这里改回受限，不做拦截。 */
     private void openBatterySettings() {
-        if (!batteryUnrestricted()) {
-            try {
-                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                        Uri.parse("package:" + getPackageName())));
-                return;
-            } catch (RuntimeException ignored) {
-                // 少数机型不支持直接申请，退到优化列表
-            }
+        try {
+            startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    Uri.parse("package:" + getPackageName())));
+            return;
+        } catch (RuntimeException ignored) {
+            // 少数机型没有该页面，退到电池优化列表
         }
         try {
             startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));

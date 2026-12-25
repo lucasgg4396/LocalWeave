@@ -195,7 +195,7 @@
     <string name="lan_title">Nearby devices</string>
     <string name="lan_summary">Find shared folders on this network</string>
     <string name="battery_optimization">Background running</string>
-    <string name="battery_optimization_on">Battery restrictions removed · tap to restore</string>
+    <string name="battery_optimization_on">Battery restrictions removed · tap to change</string>
     <string name="battery_optimization_off">Limited by battery settings · tap to remove limits</string>
     <string name="permissions_entry">Permissions</string>
     <string name="permissions_summary">%1$s · %2$s</string>

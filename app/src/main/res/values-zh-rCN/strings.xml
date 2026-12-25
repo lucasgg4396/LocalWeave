@@ -193,7 +193,7 @@
     <string name="lan_title">局域网设备</string>
     <string name="lan_summary">搜索本网络的共享文件夹</string>
     <string name="battery_optimization">后台运行</string>
-    <string name="battery_optimization_on">已无电池限制，点击可恢复限制</string>
+    <string name="battery_optimization_on">已无电池限制，点击可修改</string>
     <string name="battery_optimization_off">受电池限制，点击设为无限制</string>
     <string name="permissions_entry">授权入口</string>
     <string name="permissions_summary">%1$s · %2$s</string>
