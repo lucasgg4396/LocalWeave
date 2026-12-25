@@ -46,6 +46,7 @@
         <activity android:name=".FolderPickerActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".LanBrowseActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".RemoteBrowserActivity" android:exported="false" android:launchMode="singleTop" />
+        <activity android:name=".SmbBrowserActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".HomeActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

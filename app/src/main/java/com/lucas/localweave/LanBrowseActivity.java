@@ -11,17 +11,20 @@ import android.widget.TextView;
 import com.lucas.localweave.lan.DiscoveredHost;
 import com.lucas.localweave.lan.LanDiscovery;
 import com.lucas.localweave.lan.NetUtils;
+import com.lucas.localweave.smb.SmbDiscovery;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-/** 局域网设备列表：广播发现 + 端口扫描，点击即可浏览对方的共享目录。 */
+/** 局域网设备列表：SMB 电脑共享 + 广播发现/端口扫描，点击即可浏览对方的共享目录。 */
 public class LanBrowseActivity extends BaseActivity {
     private static final int MENU_REFRESH = 1;
 
     private TextView statusView;
+    private TextView smbStatusView;
     private LinearLayout container;
+    private LinearLayout smbContainer;
     private int scanToken;
     private boolean scanned;
     private List<String> selfAddresses = new ArrayList<>();
@@ -32,7 +35,9 @@ public class LanBrowseActivity extends BaseActivity {
         setTitle(R.string.lan_title);
         setContentView(R.layout.activity_lan);
         statusView = findViewById(R.id.lan_status);
+        smbStatusView = findViewById(R.id.lan_smb_status);
         container = findViewById(R.id.lan_container);
+        smbContainer = findViewById(R.id.lan_smb_container);
     }
 
     @Override
@@ -65,6 +70,9 @@ public class LanBrowseActivity extends BaseActivity {
         selfAddresses = NetUtils.ipv4Addresses();
         statusView.setText(R.string.lan_scanning);
         container.removeAllViews();
+        smbContainer.removeAllViews();
+        smbStatusView.setText(R.string.lan_smb_scanning);
+        scanSmb(token);
         LanDiscovery.scan(new LanDiscovery.ScanCallback() {
             @Override
             public void onHost(DiscoveredHost host) {
@@ -89,6 +97,61 @@ public class LanBrowseActivity extends BaseActivity {
                 });
             }
         });
+    }
+
+    /** SMB 扫描独立于 FTP 发现，结果单独放在「电脑共享」区块。 */
+    private void scanSmb(final int token) {
+        SmbDiscovery.scan(new SmbDiscovery.ScanCallback() {
+            @Override
+            public void onHost(String address) {
+                runOnUiThread(() -> {
+                    if (token == scanToken) {
+                        addSmbHost(address);
+                    }
+                });
+            }
+
+            @Override
+            public void onComplete() {
+                runOnUiThread(() -> {
+                    if (token != scanToken) {
+                        return;
+                    }
+                    int count = countSmbHosts();
+                    smbStatusView.setText(count == 0
+                            ? getString(R.string.lan_smb_none)
+                            : getString(R.string.lan_smb_found, count));
+                });
+            }
+        });
+    }
+
+    private void addSmbHost(String address) {
+        if (selfAddresses.contains(address)) {
+            return;
+        }
+        View row = getLayoutInflater().inflate(R.layout.item_setting, smbContainer, false);
+        row.setTag(address);
+        ((TextView) row.findViewById(R.id.setting_title)).setText(address);
+        ((TextView) row.findViewById(R.id.setting_summary)).setText(R.string.lan_smb_summary);
+        row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
+        row.setOnClickListener(v -> startActivity(
+                SmbBrowserActivity.intent(this, address, address)));
+        smbContainer.addView(row);
+        View divider = new View(this);
+        divider.setBackgroundResource(R.color.divider);
+        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
+        smbContainer.addView(divider, new LinearLayout.LayoutParams(-1, height));
+    }
+
+    private int countSmbHosts() {
+        int count = 0;
+        for (int i = 0; i < smbContainer.getChildCount(); i++) {
+            if (smbContainer.getChildAt(i).getTag() != null) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private int countHosts() {

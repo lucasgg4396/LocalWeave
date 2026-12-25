@@ -221,6 +221,15 @@
     <string name="lan_source_localweave">LocalWeave</string>
     <string name="lan_source_ftp">FTP</string>
     <string name="lan_not_sharing">%1$s · not sharing</string>
+    <string name="lan_smb_section">Computer shares (SMB)</string>
+    <string name="lan_host_section">LocalWeave / FTP devices</string>
+    <string name="lan_smb_scanning">Scanning computers…</string>
+    <string name="lan_smb_none">No computer shares found</string>
+    <string name="lan_smb_found">%1$d computer(s)</string>
+    <string name="lan_smb_summary">Windows shares · tap to browse</string>
+    <string name="smb_no_shares">No visible shares</string>
+    <string name="smb_manual_share">Enter share name…</string>
+    <string name="smb_manual_hint">For example Users</string>
     <string name="remote_loading">Loading…</string>
     <string name="remote_empty">Empty folder</string>
     <string name="remote_downloading">Downloading %1$s…</string>
