@@ -1,5 +1,7 @@
 package com.lucas.localweave.smb;
 
+import android.util.Log;
+
 import java.io.ByteArrayOutputStream;
 import java.io.Closeable;
 import java.io.IOException;
@@ -20,6 +22,7 @@ import javax.crypto.spec.SecretKeySpec;
  * 只协商 SMB 2.0.2 / 2.1，不涉及 SMB1、签名、加密与 NTLMv1。
  */
 public final class SmbConnection implements Closeable {
+    private static final String TAG = "LocalWeaveSmb";
     private static final int CMD_NEGOTIATE = 0x0000;
     private static final int CMD_SESSION_SETUP = 0x0001;
     private static final int CMD_TREE_CONNECT = 0x0003;
@@ -30,6 +33,7 @@ public final class SmbConnection implements Closeable {
     private static final int CMD_QUERY_DIRECTORY = 0x000E;
 
     private static final int STATUS_SUCCESS = 0;
+    private static final int STATUS_PENDING = 0x00000103;
     private static final int STATUS_MORE_PROCESSING_REQUIRED = 0xC0000016;
     private static final int STATUS_END_OF_FILE = 0xC0000011;
     private static final int STATUS_NO_MORE_FILES = 0x80000006;
@@ -39,9 +43,15 @@ public final class SmbConnection implements Closeable {
     private static final byte[] OID_SPNEGO = {0x06, 0x06, 0x2b, 0x06, 0x01, 0x05, 0x05, 0x02};
     private static final byte[] OID_NTLM = {0x06, 0x0a, 0x2b, 0x06, 0x01, 0x04, 0x01,
             (byte) 0x82, 0x37, 0x02, 0x02, 0x0a};
-    private static final byte[] UUID_SRVSVC = hex("785734123412cdabef000123456789ab");
+    // UUID_NDR byte order for srvsvc: 4b324fc8-1670-01d3-1278-5a47bf6ee188.
+    private static final byte[] UUID_SRVSVC = hex("c84f324b7016d30112785a47bf6ee188");
     private static final byte[] UUID_NDR32 = hex("045d888aeb1cc9119fe808002b104860");
-    private static final byte[] UUID_NDR64 = hex("33057171babe37498319b5dbef9ccc36");
+
+    private static final int PTYPE_RESPONSE = 2;
+    private static final int PTYPE_FAULT = 3;
+    private static final int PTYPE_BIND = 11;
+    private static final int PTYPE_BIND_ACK = 12;
+    private static final int PTYPE_BIND_NAK = 13;
 
     private static final int READ_CHUNK = 64 * 1024;
 
@@ -86,10 +96,18 @@ public final class SmbConnection implements Closeable {
         expect(resp, "NEGOTIATE");
     }
 
-    /** 先试 Guest 账号 + 空密码，再退回完全匿名，两者都是访客共享的常见配置。 */
+    /** 先尝试 SMB null session，再尝试空用户名和 Guest 的空密码 NTLM 登录。 */
     private void authenticate() throws IOException {
-        String[] users = {"Guest", ""};
         IOException last = null;
+        try {
+            if (authenticateAnonymous()) {
+                return;
+            }
+        } catch (IOException e) {
+            last = e;
+            Log.w(TAG, "anonymous session failed", e);
+        }
+        String[] users = {"", "Guest"};
         for (String user : users) {
             try {
                 if (authenticateAs(user)) {
@@ -97,16 +115,43 @@ public final class SmbConnection implements Closeable {
                 }
             } catch (IOException e) {
                 last = e;
+                Log.w(TAG, "session user=" + user + " failed", e);
             }
-            closeQuietly();
-            socket = new Socket();
-            socket.connect(new InetSocketAddress(host, 445), 5000);
-            socket.setSoTimeout(15000);
-            in = socket.getInputStream();
-            out = socket.getOutputStream();
-            negotiate();
+            reconnectAndNegotiate();
         }
         throw last == null ? new IOException("guest logon failed") : last;
+    }
+
+    /** SMB null session uses an empty security buffer, not an NTLM response for an empty user. */
+    private boolean authenticateAnonymous() throws IOException {
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
+        put16(b, 25);
+        b.write(0);
+        b.write(0x01);
+        put32(b, 0);
+        put32(b, 0);
+        put16(b, 0);
+        put16(b, 0);
+        put64(b, 0);
+        byte[] resp = request(CMD_SESSION_SETUP, b.toByteArray(), 0, 0);
+        int code = status(resp);
+        if (code == STATUS_SUCCESS) {
+            sessionId = u64(resp, 40);
+            Log.i(TAG, "session anonymous flags=0x" + Integer.toHexString(u16(resp, 66)));
+            return true;
+        }
+        throw new IOException("anonymous SESSION_SETUP " + statusName(code));
+    }
+
+    private void reconnectAndNegotiate() throws IOException {
+        closeQuietly();
+        sessionId = 0;
+        socket = new Socket();
+        socket.connect(new InetSocketAddress(host, 445), 5000);
+        socket.setSoTimeout(15000);
+        in = socket.getInputStream();
+        out = socket.getOutputStream();
+        negotiate();
     }
 
     private boolean authenticateAs(String user) throws IOException {
@@ -158,6 +203,8 @@ public final class SmbConnection implements Closeable {
         int code = status(done);
         if (code == STATUS_SUCCESS) {
             sessionId = u64(done, 40);
+            Log.i(TAG, "session user=" + user + " flags=0x"
+                    + Integer.toHexString(u16(done, 66)));
             return true;
         }
         throw new IOException("SESSION_SETUP " + statusName(code));
@@ -333,55 +380,63 @@ public final class SmbConnection implements Closeable {
 
     // ---------- 共享名枚举（IPC$ + SRVSVC） ----------
 
-    /** 通过 srvsvc 的 NetrShareEnum（level 0）取共享名，过滤掉 IPC$ 等隐藏共享。 */
+    /**
+     * 通过 srvsvc 的 NetrShareEnum（level 0）取共享名，过滤掉 IPC$ 等隐藏共享。
+     * 访客/匿名会话下多数 Windows 电脑也能列出；若服务端策略禁止，调用方退化为手动输入。
+     */
     public List<String> shares() throws IOException {
-        int ipcTree = treeConnect("IPC$");
-        rpcBuffer.reset();
-        // 每次绑定失败后管道会断开，因此每种组合都重新开一条管道
-        Object[][] attempts = {
-                {3, 0, false},
-                {1, 0, false},
-        };
-        byte[] pipeId = null;
-        for (Object[] attempt : attempts) {
-            byte[] pipe = new byte[16];
-            int status = create(ipcTree, "srvsvc", 0x0012019F, 0x00, 0x00, pipe);
-            if (status != STATUS_SUCCESS) {
-                continue;
-            }
-            writePipe(ipcTree, pipe, bindPdu((Integer) attempt[0], (Integer) attempt[1],
-                    (Boolean) attempt[2]));
-            byte[] ack = readPdu(ipcTree, pipe);
-            if ((ack[2] & 0xFF) != 12) {
-                closeQuietly(ipcTree, pipe);
-                continue;
-            }
-            // bind_ack：sec_addr 之后按 4 字节对齐，结果项首字段是 2 字节 cont_id，
-            // 之后 result 与 reason 各 1 字节
-            int secLength = u16(ack, 24);
-            int aligned = 26 + secLength;
-            aligned += (4 - (aligned % 4)) % 4;
-            int entry = aligned + 4;
-            if (ack.length > entry + 3 && (ack[entry + 2] & 0xFF) == 0) {
-                pipeId = pipe;
-                break;
-            }
-            closeQuietly(ipcTree, pipe);
+        try {
+            return enumerateShares();
+        } catch (IOException e) {
+            Log.i(TAG, "srvsvc enumerate failed: " + e.getMessage());
+            throw e;
         }
-        if (pipeId == null) {
-            throw new IOException("srvsvc rejected");
+    }
+
+    private List<String> enumerateShares() throws IOException {
+        Log.i(TAG, "enumerating shares via srvsvc host=" + host);
+        int ipcTree = treeConnect("IPC$");
+        byte[] pipe = new byte[16];
+        int status = create(ipcTree, "srvsvc", 0x0012019F, 0x00, 0x00, pipe);
+        if (status != STATUS_SUCCESS) {
+            throw new IOException("srvsvc " + statusName(status));
         }
         try {
-            writePipe(ipcTree, pipeId, requestPdu(2, 15, shareEnumStub()));
-            byte[] resp = readPdu(ipcTree, pipeId);
-            if ((resp[2] & 0xFF) != 2) {
-                throw new IOException("srvsvc enum failed");
+            rpcBuffer.reset();
+            long callId = 1 + new SecureRandom().nextInt(0x3FFF);
+            writePipe(ipcTree, pipe, bindPdu(callId));
+            byte[] ack = readPdu(ipcTree, pipe);
+            Log.i(TAG, "srvsvc bind response type=" + (ack[2] & 0xFF));
+            int type = ack[2] & 0xFF;
+            if (type == PTYPE_BIND_NAK) {
+                throw new IOException("bind nak " + u16(ack, 16));
             }
-            int stubLength = u16(resp, 8) - 24;
+            if (type != PTYPE_BIND_ACK) {
+                throw new IOException("bind pkt " + type);
+            }
+            int result = bindResult(ack);
+            if (result != 0) {
+                throw new IOException("bind rejected " + result);
+            }
+            writePipe(ipcTree, pipe, requestPdu(callId + 1, 15, shareEnumStub()));
+            byte[] resp = readPdu(ipcTree, pipe);
+            Log.i(TAG, "srvsvc enum response type=" + (resp[2] & 0xFF));
+            int respType = resp[2] & 0xFF;
+            if (respType == PTYPE_FAULT) {
+                throw new IOException("fault 0x" + Long.toHexString(u32(resp, 24)));
+            }
+            if (respType != PTYPE_RESPONSE) {
+                throw new IOException("enum pkt " + respType);
+            }
+            int stubLength = Math.max(0, Math.min(u16(resp, 8) - 24, resp.length - 24));
+            if (stubLength < 28) {
+                throw new IOException("enum empty");
+            }
             byte[] stub = new byte[stubLength];
-            System.arraycopy(resp, 24, stub, 0, Math.min(stubLength, resp.length - 24));
-            if (u32(stub, 0) != 0) {
-                throw new IOException("srvsvc enum status " + u32(stub, 0));
+            System.arraycopy(resp, 24, stub, 0, stubLength);
+            long code = u32(stub, stub.length - 4);
+            if (code != 0) {
+                throw new IOException("enum status 0x" + Long.toHexString(code));
             }
             List<String> names = new ArrayList<>();
             for (String name : parseShareEnum(stub)) {
@@ -391,23 +446,23 @@ public final class SmbConnection implements Closeable {
             }
             return names;
         } finally {
-            closeQuietly(ipcTree, pipeId);
+            closeQuietly(ipcTree, pipe);
         }
     }
 
-    private static byte[] bindPdu(int major, int minor, boolean ndr64) {
+    private static byte[] bindPdu(long callId) {
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         b.write(5);
         b.write(0);
-        b.write(11);
+        b.write(PTYPE_BIND);
         b.write(0x03);
         b.write(0x10);
         b.write(0);
         b.write(0);
         b.write(0);
-        put16(b, ndr64 ? 92 : 72);
+        put16(b, 72);
         put16(b, 0);
-        put32(b, 1);
+        put32(b, callId);
         put16(b, 4280);
         put16(b, 4280);
         put32(b, 0);
@@ -415,20 +470,25 @@ public final class SmbConnection implements Closeable {
         b.write(0);
         put16(b, 0);
         put16(b, 0);
-        b.write(ndr64 ? 2 : 1);
+        b.write(1);
         b.write(0);
         b.write(UUID_SRVSVC, 0, 16);
-        put16(b, major);
-        put16(b, minor);
+        put16(b, 3);
+        put16(b, 0);
         b.write(UUID_NDR32, 0, 16);
         put16(b, 2);
         put16(b, 0);
-        if (ndr64) {
-            b.write(UUID_NDR64, 0, 16);
-            put16(b, 1);
-            put16(b, 0);
-        }
         return b.toByteArray();
+    }
+
+    /** bind_ack 的结果项：sec_addr 后按 4 字节对齐，然后是 num_results 与首个 result。 */
+    private static int bindResult(byte[] ack) {
+        int pos = 26 + u16(ack, 24);
+        pos += (4 - (pos % 4)) % 4;
+        if (pos + 6 > ack.length || (ack[pos] & 0xFF) == 0) {
+            return -1;
+        }
+        return u16(ack, pos + 4);
     }
 
     private static byte[] requestPdu(long callId, int opnum, byte[] stub) {
@@ -457,11 +517,6 @@ public final class SmbConnection implements Closeable {
         int chars = name.length / 2 + 1;
         ByteArrayOutputStream b = new ByteArrayOutputStream();
         put32(b, 0x00020000);
-        put32(b, 0);
-        put32(b, 0);
-        put32(b, 0x00020004);
-        put32(b, 0xFFFFFFFFL);
-        put32(b, 0x00020008);
         put32(b, chars);
         put32(b, 0);
         put32(b, chars);
@@ -470,46 +525,49 @@ public final class SmbConnection implements Closeable {
         while (b.size() % 4 != 0) {
             b.write(0);
         }
+        put32(b, 0); // SHARE_ENUM_STRUCT.Level
+        put32(b, 0); // SHARE_ENUM_UNION switch (level 0)
+        put32(b, 0x00020004); // SHARE_INFO_0_CONTAINER pointer
+        // Empty SHARE_INFO_0_CONTAINER supplied for the out result.
         put32(b, 0);
-        put32(b, 0x0002000C);
         put32(b, 0);
-        put32(b, 0);
-        put32(b, 0);
-        put32(b, 0);
+        put32(b, 0xFFFFFFFFL); // PreferedMaximumLength
+        put32(b, 0); // null ResumeHandle
         return b.toByteArray();
     }
 
     private static List<String> parseShareEnum(byte[] stub) {
         List<String> names = new ArrayList<>();
-        if (stub.length < 16) {
+        if (stub.length < 28 || u32(stub, 0) != 0) {
             return names;
         }
-        long container = u32(stub, 8);
-        if (container <= 0 || container + 8 > stub.length) {
+        long countValue = u32(stub, 12);
+        if (countValue > 65536) {
             return names;
         }
-        long buffer = u32(stub, (int) container + 4);
-        if (buffer <= 0 || buffer + 12 > stub.length) {
+        int count = (int) countValue;
+        int pointers = 24;
+        int strings = pointers + count * 4;
+        if (strings > stub.length - 4) {
             return names;
         }
-        long count = u32(stub, (int) buffer + 8);
-        int pointers = (int) buffer + 12;
         for (int i = 0; i < count; i++) {
             int pointerOffset = pointers + i * 4;
-            if (pointerOffset + 4 > stub.length) {
-                break;
-            }
             long stringPointer = u32(stub, pointerOffset);
-            if (stringPointer <= 0 || stringPointer + 12 > stub.length) {
+            if (stringPointer == 0 || strings + 12 > stub.length - 4) {
                 continue;
             }
-            long chars = u32(stub, (int) stringPointer + 8);
-            int byteLength = (int) Math.max(0, chars - 1) * 2;
-            if (stringPointer + 12 + byteLength > stub.length) {
+            long maxChars = u32(stub, strings);
+            long offset = u32(stub, strings + 4);
+            long chars = u32(stub, strings + 8);
+            if (offset > maxChars || chars > maxChars - offset
+                    || chars > (stub.length - strings - 16) / 2) {
                 continue;
             }
-            names.add(new String(stub, (int) stringPointer + 12, byteLength,
-                    StandardCharsets.UTF_16LE));
+            int byteLength = (int) chars * 2;
+            names.add(new String(stub, strings + 12 + (int) offset * 2, byteLength,
+                    StandardCharsets.UTF_16LE).replace("\u0000", ""));
+            strings = (strings + 12 + (int) (offset + chars) * 2 + 3) & ~3;
         }
         return names;
     }
@@ -612,12 +670,19 @@ public final class SmbConnection implements Closeable {
         out.write(data.length & 0xFF);
         out.write(data);
         out.flush();
-        byte[] header = new byte[4];
-        readFully(header, 0, 4);
-        int length = ((header[1] & 0xFF) << 16) | ((header[2] & 0xFF) << 8) | (header[3] & 0xFF);
-        byte[] response = new byte[length];
-        readFully(response, 0, length);
-        return response;
+        while (true) {
+            byte[] header = new byte[4];
+            readFully(header, 0, 4);
+            int length = ((header[1] & 0xFF) << 16) | ((header[2] & 0xFF) << 8)
+                    | (header[3] & 0xFF);
+            byte[] response = new byte[length];
+            readFully(response, 0, length);
+            // Named-pipe reads may complete asynchronously; the final response follows
+            // STATUS_PENDING on the same SMB connection.
+            if (status(response) != STATUS_PENDING) {
+                return response;
+            }
+        }
     }
 
     private void readFully(byte[] buffer, int offset, int length) throws IOException {

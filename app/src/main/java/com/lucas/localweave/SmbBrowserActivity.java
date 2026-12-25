@@ -13,8 +13,12 @@ import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.MediaStore;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.text.method.ScrollingMovementMethod;
 import android.view.View;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -31,6 +35,8 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /** 浏览电脑的 SMB 共享：先列共享名，再进目录，文件可下载到 Download/LocalWeave。 */
 public class SmbBrowserActivity extends BaseActivity {
@@ -40,14 +46,21 @@ public class SmbBrowserActivity extends BaseActivity {
     public static final String EXTRA_SHARE = "extra_share";
 
     private static final int REQUEST_WRITE = 1;
+    /** 记住每台电脑用过的共享名，枚举被拒时可直接点进去，不必每次手输。 */
+    private static final String PREFS_SHARES = "smb_share_memory";
+    private static final int REMEMBER_LIMIT = 3;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Object clientLock = new Object();
+    /** 所有网络请求串行执行：同一个 SMB 连接不能并发收发，否则响应会互相串台。 */
+    private final ExecutorService loader = Executors.newSingleThreadExecutor();
 
     private SmbConnection connection;
     private String host;
     /** null 表示正在展示共享名列表。 */
     private String share;
+    /** 最近一次枚举到的共享名，手动添加时用来判断是否重复。 */
+    private final List<String> shareList = new ArrayList<>();
     private String path = "";
     private int treeId = -1;
     private String treeShare;
@@ -56,6 +69,9 @@ public class SmbBrowserActivity extends BaseActivity {
     private TextView pathView;
     private TextView statusView;
     private LinearLayout container;
+    private View shareBar;
+    private EditText shareName;
+    private Button shareConfirm;
 
     public static Intent intent(Context context, String name, String host) {
         Intent intent = new Intent(context, SmbBrowserActivity.class);
@@ -73,6 +89,7 @@ public class SmbBrowserActivity extends BaseActivity {
         statusView = findViewById(R.id.remote_status);
         container = findViewById(R.id.remote_container);
         pathView.setMovementMethod(new ScrollingMovementMethod());
+        bindShareInput();
         host = getIntent().getStringExtra(EXTRA_HOST);
         String preset = getIntent().getStringExtra(EXTRA_SHARE);
         if (preset != null && !preset.isEmpty()) {
@@ -108,6 +125,7 @@ public class SmbBrowserActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
+        loader.shutdownNow();
         synchronized (clientLock) {
             if (connection != null) {
                 connection.close();
@@ -120,12 +138,12 @@ public class SmbBrowserActivity extends BaseActivity {
     private String headerText() {
         String base = "smb://" + host;
         if (share == null) {
-            return getString(R.string.remote_header, base + "/");
+            return getString(R.string.remote_header_browse, base + "/");
         }
         String display = path.isEmpty()
                 ? base + "/" + share + "/"
                 : base + "/" + share + "/" + path.replace('\\', '/') + "/";
-        return getString(R.string.remote_header, display);
+        return getString(R.string.remote_header_browse, display);
     }
 
     private void load() {
@@ -134,49 +152,70 @@ public class SmbBrowserActivity extends BaseActivity {
 
     /** target 为 null 表示刷新共享名列表，否则为共享内相对目录。 */
     private void load(final String target) {
+        if (loader.isShutdown()) {
+            return;
+        }
         final int token = ++loadToken;
         final String currentShare = share;
+        // 先更新导航状态：加载期间连续按返回时，层级判断仍然是对的
+        path = target == null ? "" : target;
+        showShareInput(currentShare == null);
         pathView.setText(headerText());
         statusView.setText(R.string.remote_loading);
         statusView.setVisibility(View.VISIBLE);
         container.removeAllViews();
-        new Thread(() -> {
+        loader.execute(() -> {
+            // 排队期间已经有更新的请求，这条直接作废，避免白等一次慢请求
+            if (token != loadToken) {
+                return;
+            }
+            List<String> shareNames = null;
+            List<SmbEntry> entries = null;
             try {
                 if (currentShare == null) {
-                    List<String> shares = new ArrayList<>(client().shares());
-                    main.post(() -> {
-                        if (token != loadToken) {
-                            return;
-                        }
-                        renderShares(shares);
-                    });
+                    shareNames = new ArrayList<>(client().shares());
                 } else {
                     int tree = treeFor(currentShare);
-                    List<SmbEntry> entries = client().list(tree, target == null ? "" : target);
-                    main.post(() -> {
-                        if (token != loadToken) {
-                            return;
-                        }
-                        path = target == null ? "" : target;
-                        renderEntries(entries);
-                    });
+                    entries = client().list(tree, target == null ? "" : target);
                 }
             } catch (IOException | RuntimeException e) {
+                // 连接可能已经错位，先丢掉再提示，否则下次请求会继续用坏连接
+                resetClient();
+                final String detail = describe(e);
                 main.post(() -> {
-                    if (token == loadToken) {
-                        resetClient();
-                        pathView.setText(headerText());
-                        statusView.setText(getString(R.string.remote_error, describe(e)));
-                        statusView.setVisibility(View.VISIBLE);
-                        container.removeAllViews();
-                        if (currentShare == null) {
-                            addRow(getString(R.string.smb_manual_share), null,
-                                    this::promptShareName);
-                        }
+                    if (token != loadToken) {
+                        return;
+                    }
+                    pathView.setText(headerText());
+                    String message = getString(R.string.remote_error, detail);
+                    if (currentShare == null) {
+                        message = looksLikeEnumDenied(detail)
+                                ? getString(R.string.smb_enum_denied)
+                                : message + "\n" + getString(R.string.smb_enum_denied);
+                    }
+                    statusView.setText(message);
+                    statusView.setVisibility(View.VISIBLE);
+                    container.removeAllViews();
+                    if (currentShare == null) {
+                        shareList.clear();
+                        addManualShares();
                     }
                 });
+                return;
             }
-        }, "smb-list").start();
+            final List<String> names = shareNames;
+            final List<SmbEntry> listing = entries;
+            main.post(() -> {
+                if (token != loadToken) {
+                    return;
+                }
+                if (currentShare == null) {
+                    renderShares(names);
+                } else {
+                    renderEntries(listing);
+                }
+            });
+        });
     }
 
     private int treeFor(String targetShare) throws IOException {
@@ -191,6 +230,8 @@ public class SmbBrowserActivity extends BaseActivity {
     }
 
     private void renderShares(List<String> shares) {
+        shareList.clear();
+        shareList.addAll(shares);
         pathView.setText(headerText());
         container.removeAllViews();
         Collections.sort(shares, String::compareToIgnoreCase);
@@ -200,37 +241,195 @@ public class SmbBrowserActivity extends BaseActivity {
         } else {
             statusView.setVisibility(View.GONE);
             for (String name : shares) {
-                addRow(name, null, () -> {
-                    share = name;
-                    path = "";
-                    treeId = -1;
-                    load("");
-                });
+                addRow(name, null, true, () -> enter(name));
             }
         }
-        addRow(getString(R.string.smb_manual_share), null, this::promptShareName);
+        addManualShares();
     }
 
-    /** 枚举共享名被拒绝时（常见于只允许访客登录的 Windows），退化为手动输入。 */
-    private void promptShareName() {
-        final EditText input = new EditText(this);
-        input.setHint(R.string.smb_manual_hint);
-        input.setSingleLine(true);
-        new AlertDialog.Builder(this)
-                .setTitle(R.string.smb_manual_share)
-                .setView(input)
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> {
-                    String name = input.getText().toString().trim();
-                    if (name.isEmpty()) {
-                        return;
-                    }
-                    share = name;
-                    path = "";
-                    treeId = -1;
-                    load("");
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
+    /** 手动添加过的共享名（枚举不到或当时被拒的），带「手动添加」标记和删除按钮。 */
+    private void addManualShares() {
+        for (String name : rememberedShares()) {
+            if (!containsShare(shareList, name)) {
+                addManualRow(name);
+            }
+        }
+    }
+
+    private void addManualRow(String name) {
+        View row = getLayoutInflater().inflate(R.layout.item_browser, container, false);
+        ((TextView) row.findViewById(R.id.setting_title)).setText(name);
+        ((TextView) row.findViewById(R.id.setting_summary))
+                .setText(R.string.smb_manual_added);
+        View forget = row.findViewById(R.id.setting_action);
+        forget.setVisibility(View.VISIBLE);
+        forget.setOnClickListener(v -> {
+            removeRemembered(name);
+            renderShares(new ArrayList<>(shareList));
+        });
+        row.setOnClickListener(v -> enter(name));
+        container.addView(row);
+        addDivider();
+    }
+
+    private static boolean containsShare(List<String> shares, String name) {
+        for (String item : shares) {
+            if (item.equalsIgnoreCase(name)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void enter(String name) {
+        share = name;
+        path = "";
+        treeId = -1;
+        load("");
+    }
+
+    private List<String> rememberedShares() {
+        String raw = getSharedPreferences(PREFS_SHARES, MODE_PRIVATE).getString(memoryKey(), "");
+        List<String> names = new ArrayList<>();
+        if (raw != null) {
+            for (String part : raw.split("\n")) {
+                String name = part.trim();
+                if (!name.isEmpty()) {
+                    names.add(name);
+                }
+            }
+        }
+        return names;
+    }
+
+    private void remember(String name) {
+        List<String> names = rememberedShares();
+        names.remove(name);
+        names.add(0, name);
+        while (names.size() > REMEMBER_LIMIT) {
+            names.remove(names.size() - 1);
+        }
+        saveRemembered(names);
+    }
+
+    private void removeRemembered(String name) {
+        List<String> names = rememberedShares();
+        names.remove(name);
+        saveRemembered(names);
+    }
+
+    private void saveRemembered(List<String> names) {
+        StringBuilder raw = new StringBuilder();
+        for (String item : names) {
+            if (raw.length() > 0) {
+                raw.append('\n');
+            }
+            raw.append(item);
+        }
+        getSharedPreferences(PREFS_SHARES, MODE_PRIVATE).edit()
+                .putString(memoryKey(), raw.toString()).apply();
+    }
+
+    private String memoryKey() {
+        return "host_" + host;
+    }
+
+    /** 共享名列表页底部常驻输入条：用于打开枚举不到的隐藏共享（如 C$）。 */
+    private void bindShareInput() {
+        shareBar = findViewById(R.id.remote_share_bar);
+        shareName = findViewById(R.id.remote_share_name);
+        shareConfirm = findViewById(R.id.remote_share_confirm);
+        shareName.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence text, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence text, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable text) {
+                shareConfirm.setVisibility(text.toString().trim().isEmpty()
+                        ? View.GONE : View.VISIBLE);
+            }
+        });
+        shareConfirm.setOnClickListener(v -> verifyShareName());
+        shareName.setOnEditorActionListener((v, actionId, event) -> {
+            verifyShareName();
+            return true;
+        });
+    }
+
+    private void showShareInput(boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        shareBar.setVisibility(visibility);
+        findViewById(R.id.remote_share_divider).setVisibility(visibility);
+        if (!visible) {
+            shareName.setText("");
+            hideKeyboard();
+        }
+    }
+
+    private void hideKeyboard() {
+        InputMethodManager manager =
+                (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (manager != null) {
+            manager.hideSoftInputFromWindow(shareName.getWindowToken(), 0);
+        }
+        shareName.clearFocus();
+    }
+
+    /**
+     * 校验输入的共享名：已在列表里就提示；能连上就作为「手动添加」加入列表（不直接进入）；
+     * 连不上就提示，页面保持不动。
+     */
+    private void verifyShareName() {
+        final String name = shareName.getText().toString().trim();
+        if (name.isEmpty() || !shareConfirm.isEnabled()) {
+            return;
+        }
+        if (containsShare(shareList, name)) {
+            toast(getString(R.string.smb_share_listed));
+            return;
+        }
+        shareConfirm.setEnabled(false);
+        if (loader.isShutdown()) {
+            return;
+        }
+        loader.execute(() -> {
+            // 0 表示可用；否则记录要提示的文案（连不上 / 连上但不能列目录，如 IPC$ 管道共享）
+            int outcome = R.string.smb_share_missing;
+            try {
+                int tree = client().openShare(name);
+                try {
+                    client().list(tree, "");
+                    outcome = 0;
+                } catch (IOException | RuntimeException e) {
+                    outcome = R.string.smb_share_not_browsable;
+                }
+            } catch (IOException | RuntimeException ignored) {
+                outcome = R.string.smb_share_missing;
+            }
+            final int result = outcome;
+            main.post(() -> {
+                shareConfirm.setEnabled(true);
+                if (result != 0) {
+                    toast(getString(result));
+                    return;
+                }
+                remember(name);
+                shareName.setText("");
+                shareConfirm.setVisibility(View.GONE);
+                hideKeyboard();
+                renderShares(new ArrayList<>(shareList));
+                toast(getString(R.string.smb_share_added));
+            });
+        });
+    }
+
+    private void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
     }
 
     private void renderEntries(List<SmbEntry> entries) {
@@ -245,11 +444,11 @@ public class SmbBrowserActivity extends BaseActivity {
             return left.name.compareToIgnoreCase(right.name);
         });
         if (!path.isEmpty()) {
-            addRow("..", null, () -> load(parentOf(path)));
+            addRow("..", null, true, () -> load(parentOf(path)));
         }
         for (SmbEntry entry : sorted) {
             String summary = entry.directory ? null : formatSize(entry.size);
-            addRow(entry.name, summary, () -> {
+            addRow(entry.name, summary, entry.directory, () -> {
                 if (entry.directory) {
                     load(childOf(path, entry.name));
                 } else {
@@ -263,7 +462,7 @@ public class SmbBrowserActivity extends BaseActivity {
         }
     }
 
-    private void addRow(CharSequence title, CharSequence summary, Runnable action) {
+    private void addRow(CharSequence title, CharSequence summary, boolean chevron, Runnable action) {
         View row = getLayoutInflater().inflate(R.layout.item_browser, container, false);
         ((TextView) row.findViewById(R.id.setting_title)).setText(title);
         TextView summaryView = row.findViewById(R.id.setting_summary);
@@ -272,9 +471,14 @@ public class SmbBrowserActivity extends BaseActivity {
         } else {
             summaryView.setText(summary);
         }
-        row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
+        row.findViewById(R.id.setting_chevron)
+                .setVisibility(chevron ? View.VISIBLE : View.INVISIBLE);
         row.setOnClickListener(v -> action.run());
         container.addView(row);
+        addDivider();
+    }
+
+    private void addDivider() {
         View divider = new View(this);
         divider.setBackgroundResource(R.color.divider);
         int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
@@ -389,6 +593,12 @@ public class SmbBrowserActivity extends BaseActivity {
     private static String describe(Exception error) {
         String message = error.getMessage();
         return message == null || message.isEmpty() ? error.getClass().getSimpleName() : message;
+    }
+
+    /** srvsvc 管道被拒绝时抛出的都是 SMB/RPC 术语，界面上换成可读的提示。 */
+    private static boolean looksLikeEnumDenied(String detail) {
+        return detail.startsWith("bind") || detail.startsWith("srvsvc")
+                || detail.startsWith("enum") || detail.startsWith("fault");
     }
 
     private static String formatSize(long size) {

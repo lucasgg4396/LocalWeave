@@ -41,4 +41,20 @@
         android:layout_marginStart="8dp"
         android:src="@drawable/ic_chevron_right"
         android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/setting_action"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="4dp"
+        android:background="?android:attr/selectableItemBackgroundBorderless"
+        android:contentDescription="@string/smb_share_forget"
+        android:paddingStart="8dp"
+        android:paddingTop="2dp"
+        android:paddingEnd="4dp"
+        android:paddingBottom="2dp"
+        android:text="×"
+        android:textColor="@color/text_secondary"
+        android:textSize="16sp"
+        android:visibility="gone" />
 </LinearLayout>
