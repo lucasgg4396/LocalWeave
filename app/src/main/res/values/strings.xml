@@ -159,6 +159,7 @@
     <string name="home_status_stopped">Sharing is off</string>
     <string name="home_address_hint">Open the HTTP address in a browser to browse and download files; the FTP address keeps working in Windows Explorer. Windows may also list this device under Network. Tap to copy.</string>
     <string name="home_no_network">Not connected to a network</string>
+    <string name="home_stop_countdown">Network lost · stopping share in %1$d s</string>
     <string name="home_start">Start sharing</string>
     <string name="home_stop">Stop sharing</string>
     <string name="home_clone_warning">This is a cloned copy of the app. It runs as a separate system user and can only see its own empty storage, not your phone files. Start LocalWeave from the main app icon instead.</string>
@@ -237,6 +238,7 @@
     <string name="lan_smb_none">No computer shares found</string>
     <string name="lan_smb_found">%1$d computer(s)</string>
     <string name="lan_smb_summary">%1$s · Windows shares · tap to browse</string>
+    <string name="lan_show_hidden">Show hidden files</string>
     <string name="smb_no_shares">No visible shares</string>
     <string name="smb_share_confirm">OK</string>
     <string name="smb_manual_hint">Share name, e.g. C$</string>

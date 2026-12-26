@@ -7,10 +7,14 @@ import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
+import android.net.ConnectivityManager;
+import android.net.Network;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.provider.Settings;
 import android.view.Menu;
@@ -42,6 +46,10 @@ public class HomeActivity extends BaseActivity {
     private LinearLayout container;
 
     private final FtpServerManager.Listener serverListener = this::refresh;
+    private ConnectivityManager.NetworkCallback networkCallback;
+    /** 断网倒计时期间每秒刷新一次状态文本，让剩余秒数真的在走。 */
+    private final Handler countdownHandler = new Handler(Looper.getMainLooper());
+    private final Runnable countdownRefresh = this::tickStatus;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -78,13 +86,63 @@ public class HomeActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         FtpServerManager.get().addListener(serverListener);
+        watchNetwork();
+        countdownHandler.removeCallbacks(countdownRefresh);
+        countdownHandler.postDelayed(countdownRefresh, 1000L);
         refresh();
     }
 
     @Override
     protected void onPause() {
+        countdownHandler.removeCallbacks(countdownRefresh);
+        unwatchNetwork();
         FtpServerManager.get().removeListener(serverListener);
         super.onPause();
+    }
+
+    /** 兜底：onPause 正常已清理完，这里再确认一次，避免将来改动漏掉导致页面被长时间持有。 */
+    @Override
+    protected void onDestroy() {
+        countdownHandler.removeCallbacks(countdownRefresh);
+        unwatchNetwork();
+        FtpServerManager.get().removeListener(serverListener);
+        super.onDestroy();
+    }
+
+    /** 断网时页面不重启也要立刻反应过来，所以监听默认网络的变化重绘首页。 */
+    private void watchNetwork() {
+        if (networkCallback != null) {
+            return;
+        }
+        ConnectivityManager manager =
+                (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (manager == null) {
+            return;
+        }
+        networkCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(Network network) {
+                runOnUiThread(HomeActivity.this::refresh);
+            }
+
+            @Override
+            public void onLost(Network network) {
+                runOnUiThread(HomeActivity.this::refresh);
+            }
+        };
+        manager.registerDefaultNetworkCallback(networkCallback);
+    }
+
+    private void unwatchNetwork() {
+        if (networkCallback == null) {
+            return;
+        }
+        ConnectivityManager manager =
+                (ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+        if (manager != null) {
+            manager.unregisterNetworkCallback(networkCallback);
+        }
+        networkCallback = null;
     }
 
     @Override
@@ -104,13 +162,13 @@ public class HomeActivity extends BaseActivity {
 
     private void refresh() {
         boolean running = FtpServerManager.get().isRunning();
-        statusView.setText(running ? R.string.home_status_running : R.string.home_status_stopped);
-        statusView.setTextColor(getColor(running ? R.color.state_on : R.color.text_secondary));
-        statusDot.setBackground(circle(getColor(running ? R.color.state_on : R.color.state_off)));
-        applyToggleButton(running);
+        updateStatusText();
 
         List<String> addresses = NetUtils.ipv4Addresses();
-        if (addresses.isEmpty()) {
+        // 没有局域网 IPv4 地址就谈不上共享与发现，相关入口一并禁用。
+        boolean online = !addresses.isEmpty();
+        applyToggleButton(running, online);
+        if (!online) {
             addressView.setText(R.string.home_no_network);
             hintView.setVisibility(View.GONE);
             addressView.setOnClickListener(null);
@@ -136,11 +194,31 @@ public class HomeActivity extends BaseActivity {
                     getString(R.string.home), primary,
                     LocalWeaveApp.get().settings().getClipboardSeconds()));
         }
-        rebuildRows();
+        rebuildRows(online);
+    }
+
+    /** 只刷状态行与指示灯：断网倒计时每秒都在变，重建整套入口反而会闪。 */
+    private void updateStatusText() {
+        boolean running = FtpServerManager.get().isRunning();
+        int countdown = ShareService.pendingStopSeconds();
+        if (countdown > 0) {
+            statusView.setText(getString(R.string.home_stop_countdown, countdown));
+            statusView.setTextColor(getColor(R.color.state_off));
+        } else {
+            statusView.setText(running ? R.string.home_status_running : R.string.home_status_stopped);
+            statusView.setTextColor(getColor(running ? R.color.state_on : R.color.text_secondary));
+        }
+        statusDot.setBackground(circle(getColor(running ? R.color.state_on : R.color.state_off)));
+    }
+
+    /** 页面可见期间每秒刷新状态行，断网倒计时因此能逐秒递减。 */
+    private void tickStatus() {
+        updateStatusText();
+        countdownHandler.postDelayed(countdownRefresh, 1000L);
     }
 
     /** 主按钮用纯色圆角块：未共享为蓝色“开始”，共享中为红色“停止”，状态一眼可辨。 */
-    private void applyToggleButton(boolean running) {
+    private void applyToggleButton(boolean running, boolean online) {
         GradientDrawable shape = new GradientDrawable();
         shape.setCornerRadius(dp(14));
         shape.setColor(getColor(running ? R.color.action_stop : R.color.action_start));
@@ -149,6 +227,10 @@ public class HomeActivity extends BaseActivity {
         toggleButton.setBackground(shape);
         toggleButton.setTextColor(Color.WHITE);
         toggleButton.setText(running ? R.string.home_stop : R.string.home_start);
+        // 没有局域网地址时不能开始共享，但已运行的服务仍要能停掉。
+        boolean enabled = running || online;
+        toggleButton.setEnabled(enabled);
+        toggleButton.setAlpha(enabled ? 1f : 0.5f);
     }
 
     private Drawable circle(int color) {
@@ -162,20 +244,17 @@ public class HomeActivity extends BaseActivity {
         return Math.round(value * getResources().getDisplayMetrics().density);
     }
 
-    private void rebuildRows() {
+    private void rebuildRows(boolean online) {
         container.removeAllViews();
-        addRow(R.string.share_settings, LocalWeaveApp.get().settings().getShareRoot(),
+        addRow(R.string.share_settings, LocalWeaveApp.get().settings().getShareRoot(), online,
                 new Intent(this, ShareSettingsActivity.class));
-        addRow(R.string.lan_title, getString(R.string.lan_summary),
+        addRow(R.string.lan_title, getString(R.string.lan_summary), online,
                 new Intent(this, LanBrowseActivity.class));
-        addRow(R.string.settings, null, new Intent(this, SettingsActivity.class));
+        addRow(R.string.settings, null, true, new Intent(this, SettingsActivity.class));
     }
 
-    private void addRow(int title, CharSequence summary, Intent target) {
-        addRowAction(title, summary, () -> startActivity(target));
-    }
-
-    private void addRowAction(int title, CharSequence summary, Runnable action) {
+    /** enabled=false 的行变灰且不响应点击，用于断网时屏蔽依赖局域网的入口。 */
+    private void addRow(int title, CharSequence summary, boolean enabled, Intent target) {
         View row = getLayoutInflater().inflate(R.layout.item_setting, container, false);
         ((TextView) row.findViewById(R.id.setting_title)).setText(title);
         TextView summaryView = row.findViewById(R.id.setting_summary);
@@ -184,8 +263,14 @@ public class HomeActivity extends BaseActivity {
         } else {
             summaryView.setText(summary);
         }
-        row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
-        row.setOnClickListener(v -> action.run());
+        row.findViewById(R.id.setting_chevron)
+                .setVisibility(enabled ? View.VISIBLE : View.INVISIBLE);
+        if (enabled) {
+            row.setOnClickListener(v -> startActivity(target));
+        } else {
+            row.setEnabled(false);
+            row.setAlpha(0.4f);
+        }
         container.addView(row);
 
         View divider = new View(this);

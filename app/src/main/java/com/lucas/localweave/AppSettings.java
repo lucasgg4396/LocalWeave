@@ -39,6 +39,7 @@ public final class AppSettings {
     private static final String KEY_AUTO_LOCK_SECONDS = "auto_lock_seconds";
     private static final String KEY_CLIPBOARD_SECONDS = "clipboard_seconds";
     private static final String KEY_SCREENSHOT_PROTECTION = "screenshot_protection";
+    private static final String KEY_SHOW_HIDDEN_FILES = "show_hidden_files";
     private static final String KEY_BIOMETRIC_ENABLED = "biometric_enabled";
     private static final String KEY_BIOMETRIC_WITHOUT_PASSWORD = "biometric_without_password";
     private static final String KEY_APP_PASSWORD_HASH = "app_password_hash";
@@ -211,6 +212,15 @@ public final class AppSettings {
 
     public boolean isScreenshotProtectionEnabled() {
         return preferences.getBoolean(KEY_SCREENSHOT_PROTECTION, false);
+    }
+
+    /** 浏览远端 FTP 时是否显示以点开头的隐藏文件，与安卓文件管理器一致默认关闭。 */
+    public boolean isShowHiddenFiles() {
+        return preferences.getBoolean(KEY_SHOW_HIDDEN_FILES, false);
+    }
+
+    public void setShowHiddenFiles(boolean enabled) {
+        preferences.edit().putBoolean(KEY_SHOW_HIDDEN_FILES, enabled).apply();
     }
 
     public void setScreenshotProtectionEnabled(boolean enabled) {

@@ -35,6 +35,8 @@ public class RemoteBrowserActivity extends BaseActivity {
     public static final String EXTRA_NAME = "extra_name";
     public static final String EXTRA_HOST = "extra_host";
     public static final String EXTRA_PORT = "extra_port";
+    /** 返回给设备列表：加载失败说明对方已不可达，可以直接把这条记录从列表里去掉。 */
+    public static final String EXTRA_UNREACHABLE_HOST = "extra_unreachable_host";
 
     private static final int REQUEST_WRITE = 1;
 
@@ -46,6 +48,8 @@ public class RemoteBrowserActivity extends BaseActivity {
     private int port;
     private String path = "/";
     private int loadToken;
+    /** 列目录失败过就认为对方已经掉线，退出时通知列表移除。 */
+    private volatile boolean unreachable;
 
     private TextView pathView;
     private TextView statusView;
@@ -93,6 +97,17 @@ public class RemoteBrowserActivity extends BaseActivity {
         super.onBackPressed();
     }
 
+    /** 退出时把「对方已不可达」带回设备列表，由列表删除该条记录。 */
+    @Override
+    public void finish() {
+        if (unreachable) {
+            Intent data = new Intent();
+            data.putExtra(EXTRA_UNREACHABLE_HOST, host);
+            setResult(RESULT_OK, data);
+        }
+        super.finish();
+    }
+
     @Override
     protected void onDestroy() {
         synchronized (clientLock) {
@@ -128,6 +143,7 @@ public class RemoteBrowserActivity extends BaseActivity {
                     render(entries);
                 });
             } catch (IOException | RuntimeException e) {
+                unreachable = true;
                 main.post(() -> {
                     if (token == loadToken) {
                         resetClient();
@@ -144,7 +160,13 @@ public class RemoteBrowserActivity extends BaseActivity {
         pathView.setText(headerText(path));
         statusView.setVisibility(View.GONE);
         container.removeAllViews();
-        List<RemoteFtpClient.Entry> sorted = new ArrayList<>(entries);
+        boolean showHidden = LocalWeaveApp.get().settings().isShowHiddenFiles();
+        List<RemoteFtpClient.Entry> sorted = new ArrayList<>();
+        for (RemoteFtpClient.Entry entry : entries) {
+            if (showHidden || !isHidden(entry)) {
+                sorted.add(entry);
+            }
+        }
         Collections.sort(sorted, (left, right) -> {
             if (left.directory != right.directory) {
                 return left.directory ? -1 : 1;
@@ -152,11 +174,11 @@ public class RemoteBrowserActivity extends BaseActivity {
             return left.name.compareToIgnoreCase(right.name);
         });
         if (!"/".equals(path)) {
-            addRow("..", null, () -> load(parentOf(path)));
+            addRow("..", null, true, () -> load(parentOf(path)));
         }
         for (RemoteFtpClient.Entry entry : sorted) {
             String summary = entry.directory ? null : formatSize(entry.size);
-            addRow(entry.name, summary, () -> {
+            addRow(entry.name, summary, entry.directory, () -> {
                 if (entry.directory) {
                     load(childOf(path, entry.name));
                 } else {
@@ -170,8 +192,18 @@ public class RemoteBrowserActivity extends BaseActivity {
         }
     }
 
-    private void addRow(CharSequence title, CharSequence summary, Runnable action) {
-        View row = getLayoutInflater().inflate(R.layout.item_setting, container, false);
+    /**
+     * 安卓与 Linux 一样，以点开头的条目即隐藏文件。
+     * 「.」与「..」是目录项本身的特殊条目，不参与过滤：上级目录入口由页面自己补，不能因此消失。
+     */
+    private static boolean isHidden(RemoteFtpClient.Entry entry) {
+        return entry.name.startsWith(".")
+                && !".".equals(entry.name)
+                && !"..".equals(entry.name);
+    }
+
+    private void addRow(CharSequence title, CharSequence summary, boolean chevron, Runnable action) {
+        View row = getLayoutInflater().inflate(R.layout.item_browser, container, false);
         ((TextView) row.findViewById(R.id.setting_title)).setText(title);
         TextView summaryView = row.findViewById(R.id.setting_summary);
         if (summary == null) {
@@ -179,9 +211,14 @@ public class RemoteBrowserActivity extends BaseActivity {
         } else {
             summaryView.setText(summary);
         }
-        row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
+        row.findViewById(R.id.setting_chevron)
+                .setVisibility(chevron ? View.VISIBLE : View.INVISIBLE);
         row.setOnClickListener(v -> action.run());
         container.addView(row);
+        addDivider();
+    }
+
+    private void addDivider() {
         View divider = new View(this);
         divider.setBackgroundResource(R.color.divider);
         int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));

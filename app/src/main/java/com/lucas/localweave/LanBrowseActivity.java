@@ -6,6 +6,7 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
 import android.widget.LinearLayout;
+import android.widget.Switch;
 import android.widget.TextView;
 
 import com.lucas.localweave.lan.DiscoveredHost;
@@ -20,6 +21,7 @@ import java.util.Locale;
 /** 局域网设备列表：SMB 电脑共享 + 广播发现/端口扫描，点击即可浏览对方的共享目录。 */
 public class LanBrowseActivity extends BaseActivity {
     private static final int MENU_REFRESH = 1;
+    private static final int REQUEST_BROWSE = 1;
 
     private TextView statusView;
     private TextView smbStatusView;
@@ -38,6 +40,7 @@ public class LanBrowseActivity extends BaseActivity {
         smbStatusView = findViewById(R.id.lan_smb_status);
         container = findViewById(R.id.lan_container);
         smbContainer = findViewById(R.id.lan_smb_container);
+        bindHiddenToggle();
     }
 
     @Override
@@ -179,8 +182,9 @@ public class LanBrowseActivity extends BaseActivity {
         if (host.sharing) {
             summary.setText(String.format(Locale.US, "%s:%d · %s", host.address, host.port, source));
             row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
-            row.setOnClickListener(v -> startActivity(
-                    RemoteBrowserActivity.intent(this, host.name, host.address, host.port)));
+            row.setOnClickListener(v -> startActivityForResult(
+                    RemoteBrowserActivity.intent(this, host.name, host.address, host.port),
+                    REQUEST_BROWSE));
         } else {
             summary.setText(getString(R.string.lan_not_sharing, host.address));
         }
@@ -189,5 +193,44 @@ public class LanBrowseActivity extends BaseActivity {
         divider.setBackgroundResource(R.color.divider);
         int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
         container.addView(divider, new LinearLayout.LayoutParams(-1, height));
+    }
+
+    /** 「展示隐藏文件」是全局偏好，放在 FTP 设备区块标题行右侧，只作用于进入目录后的列表。 */
+    private void bindHiddenToggle() {
+        AppSettings settings = LocalWeaveApp.get().settings();
+        Switch toggle = findViewById(R.id.lan_hidden_switch);
+        toggle.setChecked(settings.isShowHiddenFiles());
+        toggle.setOnCheckedChangeListener((button, checked) ->
+                settings.setShowHiddenFiles(checked));
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != REQUEST_BROWSE || resultCode != RESULT_OK || data == null) {
+            return;
+        }
+        String address = data.getStringExtra(RemoteBrowserActivity.EXTRA_UNREACHABLE_HOST);
+        if (address != null) {
+            removeHost(address);
+        }
+    }
+
+    /** 对方已经连不上：直接从列表去掉，不必等一次全量重扫；下次点重新搜索时仍按原逻辑发现。 */
+    private void removeHost(String address) {
+        for (int i = 0; i < container.getChildCount(); i++) {
+            View row = container.getChildAt(i);
+            if (!address.equals(row.getTag())) {
+                continue;
+            }
+            if (i + 1 < container.getChildCount()) {
+                container.removeViewAt(i + 1);
+            }
+            container.removeViewAt(i);
+            break;
+        }
+        int count = countHosts();
+        statusView.setText(count == 0
+                ? getString(R.string.lan_none) : getString(R.string.lan_found, count));
     }
 }
