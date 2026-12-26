@@ -144,6 +144,12 @@
     <string name="system_entry_location">位置信息</string>
     <string name="system_entry_app_details">应用信息</string>
     <string name="system_entry_developer">开发者选项</string>
+    <string name="system_entry_usb_debugging">USB 调试设置</string>
+    <string name="system_entry_wireless_debugging">USB / 无线调试</string>
+    <string name="debug_locate_unavailable_title">无法定位到调试开关</string>
+    <string name="debug_locate_unavailable_message">当前系统不支持自动滚动到「USB 调试 / 无线调试」开关，只能打开开发者选项页面，需要你自己向下查找。</string>
+    <string name="debug_locate_open_developer">打开开发者选项</string>
+    <string name="system_entry_unknown_sources">未知来源应用安装</string>
     <string name="system_settings_unavailable">该系统未提供对应的设置页面</string>
 
     <!-- 文件共享 -->
@@ -153,6 +159,10 @@
     <string name="home_no_network">未连接网络</string>
     <string name="home_start">开始共享</string>
     <string name="home_stop">停止共享</string>
+    <string name="home_clone_warning">当前为应用分身：分身是独立的系统用户，只能看到它自己的空存储，无法访问手机文件。请用主应用图标启动 LocalWeave。</string>
+    <string name="share_clone_title">当前为应用分身</string>
+    <string name="share_clone_message">分身是独立的系统用户，它的存储是空的，电脑上只能看到空目录。仍要开始共享吗？建议改用主应用。</string>
+    <string name="share_clone_continue">仍然启动</string>
     <string name="share_settings">共享设置</string>
     <string name="share_root">共享目录</string>
     <string name="share_port">端口</string>

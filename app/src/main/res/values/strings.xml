@@ -146,6 +146,12 @@
     <string name="system_entry_location">Location</string>
     <string name="system_entry_app_details">App info</string>
     <string name="system_entry_developer">Developer options</string>
+    <string name="system_entry_usb_debugging">USB debugging</string>
+    <string name="system_entry_wireless_debugging">USB / wireless debugging</string>
+    <string name="debug_locate_unavailable_title">Cannot jump to the debug switch</string>
+    <string name="debug_locate_unavailable_message">This system cannot scroll straight to the USB or wireless debugging switch. Only the Developer options page can be opened, so you will have to find the switch yourself.</string>
+    <string name="debug_locate_open_developer">Open Developer options</string>
+    <string name="system_entry_unknown_sources">Install unknown apps</string>
     <string name="system_settings_unavailable">This system settings page is unavailable</string>
 
     <!-- Sharing -->
@@ -155,6 +161,10 @@
     <string name="home_no_network">Not connected to a network</string>
     <string name="home_start">Start sharing</string>
     <string name="home_stop">Stop sharing</string>
+    <string name="home_clone_warning">This is a cloned copy of the app. It runs as a separate system user and can only see its own empty storage, not your phone files. Start LocalWeave from the main app icon instead.</string>
+    <string name="share_clone_title">Running as a cloned app</string>
+    <string name="share_clone_message">A cloned app runs as a separate system user with its own empty storage, so computers would only see empty folders. Start sharing anyway? Using the main app is recommended.</string>
+    <string name="share_clone_continue">Start anyway</string>
     <string name="share_settings">Sharing</string>
     <string name="share_root">Shared folder</string>
     <string name="share_port">Port</string>

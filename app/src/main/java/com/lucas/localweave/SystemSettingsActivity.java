@@ -1,5 +1,6 @@
 package com.lucas.localweave;
 
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.net.Uri;
@@ -13,6 +14,12 @@ import android.widget.Toast;
 
 /** 系统设置直达页：把常用系统页面集中在一层，方便入口被精简的设备快速跳转。 */
 public class SystemSettingsActivity extends BaseActivity {
+    /** 系统设置内部参数：交给目标页一个 key，让它自己滚动并高亮该项（AOSP Settings 通用）。 */
+    private static final String EXTRA_SHOW_FRAGMENT_ARGS = ":settings:show_fragment_args";
+    private static final String EXTRA_HIGHLIGHT_KEY = ":settings:fragment_args_key";
+    /** 开发者选项里「无线调试」的 preference key，取自 Settings.apk 的 development_settings.xml。 */
+    private static final String KEY_WIRELESS_DEBUGGING = "toggle_adb_wireless";
+
     private LinearLayout container;
 
     @Override
@@ -28,6 +35,9 @@ public class SystemSettingsActivity extends BaseActivity {
         addRow(R.string.system_entry_app_details, null, this::openAppDetails);
         addRow(R.string.system_entry_developer, null,
                 () -> openAction(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS));
+        addRow(hasWirelessDebugging() ? R.string.system_entry_wireless_debugging
+                : R.string.system_entry_usb_debugging, null, this::openDebuggingSettings);
+        addRow(R.string.system_entry_unknown_sources, null, this::openUnknownSources);
         addRow(R.string.system_entry_notifications, null, this::openNotificationSettings);
         addRow(R.string.system_entry_accessibility, null,
                 () -> openAction(Settings.ACTION_ACCESSIBILITY_SETTINGS));
@@ -64,6 +74,53 @@ public class SystemSettingsActivity extends BaseActivity {
 
     private void openAction(String action) {
         open(new Intent(action));
+    }
+
+    /**
+     * 定位参数不是系统 API，是 AOSP Settings 内部的 Intent 约定，厂商可忽略，没有任何版本保证：
+     * 实测 HyperOS 只认顶层 key 字符串，AOSP 新版走 fragment args，两者都传。
+     * Android 11 起开发者选项里有「无线调试」，直接定位到它；更低版本的 Settings 没有这套参数，先提示再打开首屏。
+     */
+    private void openDebuggingSettings() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            showLocateUnavailableDialog();
+            return;
+        }
+        String key = KEY_WIRELESS_DEBUGGING;
+        Intent intent = new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+        Bundle args = new Bundle();
+        args.putString(EXTRA_HIGHLIGHT_KEY, key);
+        intent.putExtra(EXTRA_SHOW_FRAGMENT_ARGS, args);
+        intent.putExtra(EXTRA_HIGHLIGHT_KEY, key);
+        try {
+            startActivity(intent);
+        } catch (ActivityNotFoundException | SecurityException e) {
+            openAction(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+        }
+    }
+
+    /** Android 10 及以下的 Settings 没有定位参数，只能打开开发者选项首屏，先说清楚再跳。 */
+    private void showLocateUnavailableDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.debug_locate_unavailable_title)
+                .setMessage(R.string.debug_locate_unavailable_message)
+                .setPositiveButton(R.string.debug_locate_open_developer,
+                        (dialog, which) -> openAction(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private boolean hasWirelessDebugging() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
+    }
+
+    /** 未知来源安装：进「安装未知应用」列表（等同 adb 的 MANAGE_UNKNOWN_APP_SOURCES），Android 8 以下没有该页，退回安全设置。 */
+    private void openUnknownSources() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            openAction(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+            return;
+        }
+        openAction(Settings.ACTION_SECURITY_SETTINGS);
     }
 
     /** 部分机型裁掉了目标页面，跳转失败时回退到系统设置主页，避免点击无反应。 */

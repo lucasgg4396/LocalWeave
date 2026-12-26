@@ -11,6 +11,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.Process;
 import android.provider.Settings;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -36,6 +37,7 @@ public class HomeActivity extends BaseActivity {
     private View statusDot;
     private TextView addressView;
     private TextView hintView;
+    private TextView cloneWarningView;
     private Button toggleButton;
     private LinearLayout container;
 
@@ -50,9 +52,26 @@ public class HomeActivity extends BaseActivity {
         statusDot = findViewById(R.id.home_status_dot);
         addressView = findViewById(R.id.home_address);
         hintView = findViewById(R.id.home_hint);
+        cloneWarningView = findViewById(R.id.home_clone_warning);
         toggleButton = findViewById(R.id.home_toggle);
         container = findViewById(R.id.home_container);
         toggleButton.setOnClickListener(v -> toggleSharing());
+        applyCloneWarning();
+    }
+
+    /** 应用分身、工作资料等非主用户下的外部存储是独立的空目录，这里常驻一条警告。 */
+    private void applyCloneWarning() {
+        if (!isSecondaryUser()) {
+            cloneWarningView.setVisibility(View.GONE);
+            return;
+        }
+        cloneWarningView.setText(R.string.home_clone_warning);
+        cloneWarningView.setVisibility(View.VISIBLE);
+    }
+
+    private boolean isSecondaryUser() {
+        // uid 前段是用户号：主用户为 0，应用分身（user 999）、工作资料等非 0
+        return Process.myUid() / 100000 != 0;
     }
 
     @Override
@@ -182,6 +201,25 @@ public class HomeActivity extends BaseActivity {
             refresh();
             return;
         }
+        if (isSecondaryUser()) {
+            showCloneDialog();
+            return;
+        }
+        startSharing();
+    }
+
+    /** 分身里共享出去的一定是空目录，只做提醒，不拦死用户的操作。 */
+    private void showCloneDialog() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.share_clone_title)
+                .setMessage(R.string.share_clone_message)
+                .setPositiveButton(R.string.share_clone_continue, (dialog, which) -> startSharing())
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void startSharing() {
+        FtpServerManager manager = FtpServerManager.get();
         if (!ensureStorageAccess()) {
             return;
         }
