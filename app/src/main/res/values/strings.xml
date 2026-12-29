@@ -15,6 +15,16 @@
     <string name="auto_lock">Auto lock</string>
     <string name="auto_lock_requires_fingerprint">Requires fingerprint unlock</string>
     <string name="clipboard_timeout">Clipboard auto-clear</string>
+    <string name="keep_alive">Background keep-alive</string>
+    <string name="keep_alive_unlimited">No limit</string>
+    <string name="keep_alive_30_minutes">30 minutes</string>
+    <string name="keep_alive_1_hour">1 hour</string>
+    <string name="keep_alive_2_hours">2 hours</string>
+    <string name="keep_alive_3_hours">3 hours</string>
+    <string name="notification_keep_alive_unlimited">Keep-alive: never stops</string>
+    <string name="notification_keep_alive_limited">Stops %1$s after the app goes to background</string>
+    <string name="notification_keep_alive_short_unlimited">Keep-alive: never stops</string>
+    <string name="notification_keep_alive_short_limited">Keep-alive: stops after %1$s</string>
     <string name="screenshot_protection">Screenshot protection</string>
     <string name="screenshot_protection_warning">Screenshots are currently allowed. Please be aware of the security risk.</string>
     <string name="biometric_unlock">Fingerprint unlock</string>

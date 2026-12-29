@@ -41,6 +41,11 @@ public class LocalWeaveApp extends Application implements Application.ActivityLi
         handler.removeCallbacks(autoLockRunnable);
     }
 
+    /** 是否有界面处于启动状态：共享服务用它判断应用是否退到了后台。 */
+    public boolean isInForeground() {
+        return startedActivities > 0;
+    }
+
     @Override
     public void onCreate() {
         super.onCreate();

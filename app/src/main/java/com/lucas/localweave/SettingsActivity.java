@@ -31,9 +31,12 @@ public class SettingsActivity extends BaseActivity {
     };
     private static final int[] AUTO_LOCK_VALUES = {0, 15, 30, 60, 300, 600, 1800, -1};
     private static final int[] CLIPBOARD_VALUES = {15, 30, 60, 120};
+    /** 后台保活时长（分钟），0 表示不限制。 */
+    private static final int[] KEEP_ALIVE_VALUES = {0, 30, 60, 120, 180};
     private static final int REQUEST_AUTO_LOCK = 1;
     private static final int REQUEST_CLIPBOARD = 2;
     private static final int REQUEST_BIOMETRIC = 3;
+    private static final int REQUEST_KEEP_ALIVE = 4;
 
     private AppSettings settings;
     private LinearLayout container;
@@ -83,6 +86,7 @@ public class SettingsActivity extends BaseActivity {
                 });
         linkRow(R.string.biometric_unlock, getString(settings.isBiometricEnabled()
                 ? R.string.enabled : R.string.disabled), this::openBiometricSetup);
+        linkRow(R.string.keep_alive, keepAliveSummary(), this::openKeepAlivePicker);
         linkRow(R.string.share_settings, settings.getShareRoot(),
                 () -> startActivity(new Intent(this, ShareSettingsActivity.class)));
         linkRow(R.string.system_settings, getString(R.string.system_settings_summary),
@@ -229,6 +233,25 @@ public class SettingsActivity extends BaseActivity {
                 REQUEST_CLIPBOARD);
     }
 
+    private String keepAliveSummary() {
+        return keepAliveLabel(settings.getKeepAliveMinutes());
+    }
+
+    /** 保活时长选项只有 0/30/60/120/180 五个档位，超出时按“不限制”展示。 */
+    private String keepAliveLabel(int minutes) {
+        return getString(AppSettings.keepAliveLabelRes(minutes));
+    }
+
+    private void openKeepAlivePicker() {
+        String[] labels = new String[KEEP_ALIVE_VALUES.length];
+        for (int i = 0; i < KEEP_ALIVE_VALUES.length; i++) {
+            labels[i] = keepAliveLabel(KEEP_ALIVE_VALUES[i]);
+        }
+        startActivityForResult(OptionPickerActivity.intent(this, getString(R.string.keep_alive),
+                labels, selectedIndex(settings.getKeepAliveMinutes(), KEEP_ALIVE_VALUES)),
+                REQUEST_KEEP_ALIVE);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -246,6 +269,10 @@ public class SettingsActivity extends BaseActivity {
         } else if (requestCode == REQUEST_CLIPBOARD
                 && index >= 0 && index < CLIPBOARD_VALUES.length) {
             settings.setClipboardSeconds(CLIPBOARD_VALUES[index]);
+            rebuild();
+        } else if (requestCode == REQUEST_KEEP_ALIVE
+                && index >= 0 && index < KEEP_ALIVE_VALUES.length) {
+            settings.setKeepAliveMinutes(KEEP_ALIVE_VALUES[index]);
             rebuild();
         }
     }

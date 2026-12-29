@@ -18,6 +18,9 @@ public final class AppSettings {
     public static final int AUTO_LOCK_IMMEDIATE = 0;
     public static final int AUTO_LOCK_NEVER = -1;
 
+    /** 共享退到后台后继续保活的时长（分钟），0 表示不限制。 */
+    public static final int KEEP_ALIVE_UNLIMITED = 0;
+
     /** FTP 默认端口：21 需要 root，普通应用改用 2121。 */
     public static final int DEFAULT_FTP_PORT = 2121;
     /** 网页共享默认端口，供浏览器与 Windows「网络」里的入口使用。 */
@@ -38,6 +41,7 @@ public final class AppSettings {
     private static final String KEY_LANGUAGE = "language";
     private static final String KEY_AUTO_LOCK_SECONDS = "auto_lock_seconds";
     private static final String KEY_CLIPBOARD_SECONDS = "clipboard_seconds";
+    private static final String KEY_KEEP_ALIVE_MINUTES = "keep_alive_minutes";
     private static final String KEY_SCREENSHOT_PROTECTION = "screenshot_protection";
     private static final String KEY_SHOW_HIDDEN_FILES = "show_hidden_files";
     private static final String KEY_BIOMETRIC_ENABLED = "biometric_enabled";
@@ -208,6 +212,30 @@ public final class AppSettings {
 
     public void setClipboardSeconds(int seconds) {
         preferences.edit().putInt(KEY_CLIPBOARD_SECONDS, seconds).apply();
+    }
+
+    public int getKeepAliveMinutes() {
+        return preferences.getInt(KEY_KEEP_ALIVE_MINUTES, KEEP_ALIVE_UNLIMITED);
+    }
+
+    public void setKeepAliveMinutes(int minutes) {
+        preferences.edit().putInt(KEY_KEEP_ALIVE_MINUTES, minutes).apply();
+    }
+
+    /** 保活时长对应的文案资源，未知值按“不限制”处理。 */
+    public static int keepAliveLabelRes(int minutes) {
+        switch (minutes) {
+            case 30:
+                return R.string.keep_alive_30_minutes;
+            case 60:
+                return R.string.keep_alive_1_hour;
+            case 120:
+                return R.string.keep_alive_2_hours;
+            case 180:
+                return R.string.keep_alive_3_hours;
+            default:
+                return R.string.keep_alive_unlimited;
+        }
     }
 
     public boolean isScreenshotProtectionEnabled() {

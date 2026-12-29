@@ -32,7 +32,8 @@ import java.util.Locale;
  * 只支持匿名访问，读写范围始终被限制在共享根目录内。
  */
 final class FtpSession implements Runnable {
-    private static final int CONTROL_IDLE_MS = 5 * 60 * 1000;
+    /** 空闲超过 30 分钟才断开控制连接：Windows 资源管理器在连接被静默关闭后不会自动重连。 */
+    private static final int CONTROL_IDLE_MS = 30 * 60 * 1000;
     private static final int DATA_TIMEOUT_MS = 20000;
 
     private static final Comparator<File> BY_NAME =
@@ -59,6 +60,7 @@ final class FtpSession implements Runnable {
         try {
             control.setSoTimeout(CONTROL_IDLE_MS);
             control.setTcpNoDelay(true);
+            control.setKeepAlive(true);
             reader = new BufferedReader(
                     new InputStreamReader(control.getInputStream(), StandardCharsets.UTF_8));
             writer = new BufferedOutputStream(control.getOutputStream());
@@ -70,7 +72,12 @@ final class FtpSession implements Runnable {
                 }
             }
         } catch (SocketTimeoutException ignored) {
-            // 空闲超时：直接断开
+            // 空闲超时：先告知客户端再断开，避免客户端拿着已失效的连接继续发命令
+            try {
+                reply("421 Idle timeout, closing control connection");
+            } catch (IOException replyFailed) {
+                // 连接已不可写，直接断开
+            }
         } catch (IOException ignored) {
             // 客户端异常断开
         } finally {
