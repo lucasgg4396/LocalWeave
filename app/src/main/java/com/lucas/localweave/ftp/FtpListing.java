@@ -31,7 +31,11 @@ final class FtpListing {
         return builder.toString();
     }
 
-    static String mlsd(File file) {
+    /**
+     * MLSD 的 perm 事实是 Windows 资源管理器判断能否改名、删除、移动的依据，
+     * 必须与服务端实际允许的操作一致：目录内可写给 c/m/p，目录自身可改名删除给 f/d。
+     */
+    static String mlsd(File file, boolean writable, boolean modifiable) {
         boolean directory = file.isDirectory();
         StringBuilder builder = new StringBuilder();
         builder.append("type=").append(directory ? "dir" : "file").append(';');
@@ -39,8 +43,22 @@ final class FtpListing {
             builder.append("size=").append(file.length()).append(';');
         }
         builder.append("modify=").append(stamp(file.lastModified())).append(';');
-        builder.append("perm=").append(directory ? "el" : "r").append(';');
+        builder.append("perm=").append(perm(directory, writable, modifiable)).append(';');
         builder.append(' ').append(file.getName());
+        return builder.toString();
+    }
+
+    private static String perm(boolean directory, boolean writable, boolean modifiable) {
+        if (!directory) {
+            return writable ? "adfrw" : "r";
+        }
+        StringBuilder builder = new StringBuilder("el");
+        if (writable) {
+            builder.append("cmp");
+        }
+        if (modifiable) {
+            builder.append("df");
+        }
         return builder.toString();
     }
 

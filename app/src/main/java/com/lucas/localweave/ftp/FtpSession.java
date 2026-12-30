@@ -400,7 +400,9 @@ final class FtpSession implements Runnable {
         try (Socket socket = data; OutputStream output = socket.getOutputStream()) {
             StringBuilder builder = new StringBuilder();
             for (File child : children) {
-                builder.append(FtpListing.mlsd(child)).append("\r\n");
+                builder.append(FtpListing.mlsd(child,
+                        FtpWritePolicy.canWrite(root(), child),
+                        FtpWritePolicy.canModifyEntry(root(), child))).append("\r\n");
             }
             output.write(builder.toString().getBytes(StandardCharsets.UTF_8));
             output.flush();
@@ -419,7 +421,10 @@ final class FtpSession implements Runnable {
         }
         String virtual = FtpPaths.of(root(), target);
         reply("250-File details:");
-        reply(" " + FtpListing.mlsd(target) + " " + (virtual == null ? cwd : virtual));
+        reply(" " + FtpListing.mlsd(target,
+                FtpWritePolicy.canWrite(root(), target),
+                FtpWritePolicy.canModifyEntry(root(), target))
+                + " " + (virtual == null ? cwd : virtual));
         reply("250 End");
     }
 
@@ -521,7 +526,7 @@ final class FtpSession implements Runnable {
             reply("550 Not a plain file");
             return;
         }
-        if (!FtpWritePolicy.canWrite(root(), target)) {
+        if (!FtpWritePolicy.canModifyEntry(root(), target)) {
             reply("550 Permission denied");
             return;
         }
@@ -534,7 +539,7 @@ final class FtpSession implements Runnable {
             reply("550 No such file or directory");
             return;
         }
-        if (!FtpWritePolicy.canWrite(root(), target)) {
+        if (!FtpWritePolicy.canModifyEntry(root(), target)) {
             reply("550 Permission denied");
             return;
         }
@@ -550,16 +555,22 @@ final class FtpSession implements Runnable {
         File source = renameFrom;
         renameFrom = null;
         File target = currentFile(argument);
-        if (!FtpWritePolicy.canWrite(root(), target)) {
-            reply("550 Permission denied");
-            return;
-        }
         File parent = target.getParentFile();
         if (parent == null || !parent.isDirectory()) {
             reply("550 Destination directory missing");
             return;
         }
-        if (target.exists()) {
+        // 能否改名取决于目标所在目录是否可写，而不是目标条目自身（它可能还不存在）。
+        if (!FtpWritePolicy.canWrite(root(), parent)) {
+            reply("550 Permission denied");
+            return;
+        }
+        if (target.equals(source)) {
+            reply("250 Rename successful");
+            return;
+        }
+        // Windows 的移动/覆盖是直接 RNTO 到已存在的名字，先清掉目标再改名。
+        if (target.exists() && !target.delete()) {
             reply("550 Destination already exists");
             return;
         }
@@ -594,7 +605,7 @@ final class FtpSession implements Runnable {
             reply("550 Not a directory");
             return;
         }
-        if (!FtpWritePolicy.canWrite(root(), target)) {
+        if (!FtpWritePolicy.canModifyEntry(root(), target)) {
             reply("550 Permission denied");
             return;
         }

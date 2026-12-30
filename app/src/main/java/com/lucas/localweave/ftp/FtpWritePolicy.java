@@ -27,6 +27,25 @@ public final class FtpWritePolicy {
         return writable.contains(keyFor(root, virtual, target));
     }
 
+    /**
+     * 条目自身能否被改名或删除（与「目录内可写」不同）：
+     * 一级文件夹的名字与存亡属于共享目录这一层的操作，共享目录开关同样授权，
+     * 否则用户只在「共享目录本身」开了写权限，却动不了根目录下的文件夹。
+     */
+    public static boolean canModifyEntry(File root, File target) {
+        if (canWrite(root, target)) {
+            return true;
+        }
+        String virtual = FtpPaths.of(root, target);
+        if (virtual == null || virtual.length() <= 1 || !target.isDirectory()) {
+            return false;
+        }
+        if (virtual.indexOf('/', 1) >= 0) {
+            return false;
+        }
+        return LocalWeaveApp.get().settings().getWritableTops().contains(rootKey(root));
+    }
+
     /** 共享根自身的 key，用结尾斜杠区分于同名文件夹。 */
     public static String rootKey(File root) {
         return trim(root.getAbsolutePath()) + "/";
