@@ -10,11 +10,7 @@ import android.os.PowerManager;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.ForegroundColorSpan;
-import android.view.View;
-import android.widget.CompoundButton;
 import android.widget.LinearLayout;
-import android.widget.Switch;
-import android.widget.TextView;
 
 public class SettingsActivity extends BaseActivity {
     private static final String[] APPEARANCE_VALUES = {
@@ -39,7 +35,7 @@ public class SettingsActivity extends BaseActivity {
     private static final int REQUEST_KEEP_ALIVE = 4;
 
     private AppSettings settings;
-    private LinearLayout container;
+    private UiKit kit;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -47,7 +43,7 @@ public class SettingsActivity extends BaseActivity {
         setTitle(R.string.settings);
         setContentView(R.layout.activity_settings);
         settings = LocalWeaveApp.get().settings();
-        container = findViewById(R.id.settings_container);
+        kit = new UiKit(this, findViewById(R.id.settings_container));
         rebuild();
     }
 
@@ -55,100 +51,54 @@ public class SettingsActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         // 回到本页时同步共享目录等可能被二级页面改动的配置。
-        if (container != null) {
+        if (kit != null) {
             rebuild();
         }
     }
 
     private void rebuild() {
-        container.removeAllViews();
-        segmentRow(R.string.appearance, labels(APPEARANCE_LABELS),
+        kit.clear();
+        kit.section(R.string.settings_section_general);
+        LinearLayout general = kit.card();
+        kit.segmentRow(general, R.string.appearance, labels(APPEARANCE_LABELS),
                 selectedIndex(settings.getAppearance(), APPEARANCE_VALUES), which -> {
                     settings.setAppearance(APPEARANCE_VALUES[which]);
                     recreate();
                 });
-        segmentRow(R.string.language, labels(LANGUAGE_LABELS),
+        kit.segmentRow(general, R.string.language, labels(LANGUAGE_LABELS),
                 selectedIndex(settings.getLanguage(), LANGUAGE_VALUES), which -> {
                     settings.setLanguage(LANGUAGE_VALUES[which]);
                     recreate();
                 });
-        linkRow(R.string.permissions_entry, permissionsSummary(),
-                () -> startActivity(new Intent(this, PermissionsActivity.class)));
-        linkRow(R.string.auto_lock, autoLockSummary(), this::openAutoLockPicker);
-        linkRow(R.string.clipboard_timeout,
+
+        kit.section(R.string.settings_section_security);
+        LinearLayout security = kit.card();
+        kit.linkRow(security, R.string.auto_lock, autoLockSummary(), this::openAutoLockPicker);
+        kit.linkRow(security, R.string.clipboard_timeout,
                 quantity(R.plurals.seconds, settings.getClipboardSeconds()),
                 this::openClipboardPicker);
-        switchRow(R.string.screenshot_protection, screenshotSummary(),
+        kit.switchRow(security, R.string.screenshot_protection, screenshotSummary(),
                 settings.isScreenshotProtectionEnabled(), (button, checked) -> {
                     settings.setScreenshotProtectionEnabled(checked);
                     applyScreenshotProtection();
                     rebuild();
                 });
-        linkRow(R.string.biometric_unlock, getString(settings.isBiometricEnabled()
+        kit.linkRow(security, R.string.biometric_unlock, getString(settings.isBiometricEnabled()
                 ? R.string.enabled : R.string.disabled), this::openBiometricSetup);
-        linkRow(R.string.keep_alive, keepAliveSummary(), this::openKeepAlivePicker);
-        linkRow(R.string.share_settings, settings.getShareRoot(),
-                () -> startActivity(new Intent(this, ShareSettingsActivity.class)));
-        linkRow(R.string.system_settings, getString(R.string.system_settings_summary),
+        kit.linkRow(security, R.string.keep_alive, keepAliveSummary(),
+                this::openKeepAlivePicker);
+
+        kit.section(R.string.settings_section_sharing);
+        LinearLayout sharing = kit.card();
+        kit.linkRow(sharing, R.string.permissions_entry, permissionsSummary(),
+                () -> startActivity(new Intent(this, PermissionsActivity.class)));
+        kit.linkRow(sharing, R.string.system_pages, getString(R.string.system_settings_summary),
                 () -> startActivity(new Intent(this, SystemSettingsActivity.class)));
-        linkRow(R.string.about, getString(R.string.app_name) + " " + versionName(),
+
+        kit.section(R.string.settings_section_about);
+        LinearLayout about = kit.card();
+        kit.linkRow(about, R.string.about, getString(R.string.app_name) + " " + versionName(),
                 () -> startActivity(new Intent(this, AboutActivity.class)));
-    }
-
-    private View inflateRow(int title, CharSequence summary) {
-        View row = getLayoutInflater().inflate(R.layout.item_setting, container, false);
-        ((TextView) row.findViewById(R.id.setting_title)).setText(title);
-        TextView summaryView = row.findViewById(R.id.setting_summary);
-        if (summary == null) {
-            summaryView.setVisibility(View.GONE);
-        } else {
-            summaryView.setText(summary);
-        }
-        return row;
-    }
-
-    private void addRow(View row) {
-        container.addView(row);
-        View divider = new View(this);
-        divider.setBackgroundResource(R.color.divider);
-        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        container.addView(divider, new LinearLayout.LayoutParams(-1, height));
-    }
-
-    private void row(int title, CharSequence summary, Runnable action) {
-        View row = inflateRow(title, summary);
-        row.setOnClickListener(v -> action.run());
-        addRow(row);
-    }
-
-    /** 跳转子页面的行：右侧补上 › 指示，和二级选择页形成连续的导航关系。 */
-    private void linkRow(int title, CharSequence summary, Runnable action) {
-        View row = inflateRow(title, summary);
-        row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
-        row.setOnClickListener(v -> action.run());
-        addRow(row);
-    }
-
-    /** 开关行：整行不响应点击，只由右侧开关切换。 */
-    private void switchRow(int title, CharSequence summary, boolean checked,
-            CompoundButton.OnCheckedChangeListener listener) {
-        View row = inflateRow(title, summary);
-        Switch toggle = row.findViewById(R.id.setting_switch);
-        toggle.setVisibility(View.VISIBLE);
-        toggle.setChecked(checked);
-        toggle.setOnCheckedChangeListener(listener);
-        addRow(row);
-    }
-
-    /** 分段滑块行：右侧长条滑块直接切换档位。 */
-    private void segmentRow(int title, String[] labels, int selected, ChoiceAction action) {
-        View row = inflateRow(title, null);
-        SegmentedSwitchView segment = row.findViewById(R.id.setting_segment);
-        segment.setVisibility(View.VISIBLE);
-        segment.setLabels(labels);
-        segment.setSelectedIndex(selected);
-        segment.setOnSelectedListener(action::onChoice);
-        addRow(row);
     }
 
     private String permissionsSummary() {
@@ -309,9 +259,5 @@ public class SettingsActivity extends BaseActivity {
 
     private void openBiometricSetup() {
         startActivityForResult(BiometricSetupActivity.intent(this), REQUEST_BIOMETRIC);
-    }
-
-    private interface ChoiceAction {
-        void onChoice(int which);
     }
 }

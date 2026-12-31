@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 扁平卡片：纯色表面 + 一条极细描边，靠颜色与描边区分层次，不画任何阴影；
+     圆角收到 12dp，与按钮、输入框保持同一套尺度。 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/surface" />
+    <stroke
+        android:width="0.5dp"
+        android:color="@color/card_stroke" />
+    <corners android:radius="12dp" />
+</shape>

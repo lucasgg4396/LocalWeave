@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- 远程文件浏览（FTP / SMB 共用）：顶部显示当前路径，中间为单张圆角卡片列表，
+     底部是按需出现的共享名输入条。 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/window_bg"
     android:orientation="vertical">
 
     <TextView
@@ -10,18 +13,13 @@
         android:layout_height="wrap_content"
         android:gravity="start"
         android:maxHeight="80dp"
-        android:paddingStart="16dp"
+        android:paddingStart="20dp"
         android:paddingTop="10dp"
-        android:paddingEnd="16dp"
+        android:paddingEnd="20dp"
         android:paddingBottom="10dp"
         android:scrollbars="vertical"
-        android:textColor="@color/text_primary"
-        android:textSize="13sp" />
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/divider" />
+        android:textColor="@color/text_secondary"
+        android:textSize="12sp" />
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -42,14 +40,26 @@
         <ScrollView
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1">
+            android:layout_weight="1"
+            android:scrollbars="none">
 
             <LinearLayout
-                android:id="@+id/remote_container"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingBottom="24dp" />
+                android:paddingStart="16dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="16dp"
+                android:paddingBottom="28dp">
+
+                <LinearLayout
+                    android:id="@+id/remote_container"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card"
+                    android:clipToOutline="true"
+                    android:orientation="vertical" />
+            </LinearLayout>
         </ScrollView>
     </LinearLayout>
 
@@ -64,39 +74,36 @@
         android:id="@+id/remote_share_bar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@color/surface"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="16dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="8dp"
-        android:paddingBottom="4dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="10dp"
+        android:paddingBottom="10dp"
         android:visibility="gone">
 
         <EditText
             android:id="@+id/remote_share_name"
+            style="@style/InputField"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="44dp"
             android:layout_weight="1"
             android:hint="@string/smb_manual_hint"
             android:imeOptions="actionDone"
             android:inputType="text"
             android:maxLines="1"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/text_secondary"
             android:textSize="14sp" />
 
         <Button
             android:id="@+id/remote_share_confirm"
+            style="@style/TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:layout_height="44dp"
             android:minWidth="0dp"
             android:paddingStart="12dp"
-            android:paddingEnd="8dp"
+            android:paddingEnd="4dp"
             android:text="@string/smb_share_confirm"
-            android:textAllCaps="false"
-            android:textColor="@color/primary"
-            android:textSize="14sp"
             android:visibility="gone" />
     </LinearLayout>
 </LinearLayout>

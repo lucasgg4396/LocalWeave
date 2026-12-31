@@ -110,12 +110,7 @@ public class RemoteBrowserActivity extends BaseActivity {
 
     @Override
     protected void onDestroy() {
-        synchronized (clientLock) {
-            if (client != null) {
-                client.close();
-                client = null;
-            }
-        }
+        closeInBackground(takeClient());
         super.onDestroy();
     }
 
@@ -214,15 +209,21 @@ public class RemoteBrowserActivity extends BaseActivity {
         row.findViewById(R.id.setting_chevron)
                 .setVisibility(chevron ? View.VISIBLE : View.INVISIBLE);
         row.setOnClickListener(v -> action.run());
-        container.addView(row);
         addDivider();
+        container.addView(row);
     }
 
+    /** 先补分隔再加行：最后一行下面不会留下多余的发丝线，卡片底部保持干净。 */
     private void addDivider() {
+        if (container.getChildCount() == 0) {
+            return;
+        }
         View divider = new View(this);
         divider.setBackgroundResource(R.color.divider);
         int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        container.addView(divider, new LinearLayout.LayoutParams(-1, height));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, height);
+        params.setMarginStart(Math.round(16 * getResources().getDisplayMetrics().density));
+        container.addView(divider, params);
     }
 
     /** 文件行点击先确认再下载，避免误触直接拉取大文件。 */
@@ -260,12 +261,27 @@ public class RemoteBrowserActivity extends BaseActivity {
 
     /** 服务端重启或连接断开后丢弃旧连接，下一次操作重新建立。 */
     private void resetClient() {
+        closeInBackground(takeClient());
+    }
+
+    /** 取出当前连接并清空字段，不停留任何锁，供主线程安全调用。 */
+    private RemoteFtpClient takeClient() {
         synchronized (clientLock) {
-            if (client != null) {
-                client.close();
-                client = null;
-            }
+            RemoteFtpClient current = client;
+            client = null;
+            return current;
         }
+    }
+
+    /**
+     * 关闭连接必须离开主线程：connect / list 期间长时间占用连接，
+     * 若在主线程等它结束就会超过输入事件的 5 秒阈值而被系统判为无响应。
+     */
+    private void closeInBackground(final RemoteFtpClient stale) {
+        if (stale == null) {
+            return;
+        }
+        new Thread(stale::close, "remote-close").start();
     }
 
     private String save(String remotePath, String name) throws IOException {
@@ -309,13 +325,32 @@ public class RemoteBrowserActivity extends BaseActivity {
         throw new IOException("cannot create directory");
     }
 
+    /**
+     * 连接只在后台线程建立，且不在 clientLock 里做网络 I/O：
+     * 之前的写法会让点击返回时的 onDestroy 一起等连接超时，直接把主线程卡到 ANR。
+     */
     private RemoteFtpClient client() throws IOException {
+        RemoteFtpClient current;
+        synchronized (clientLock) {
+            current = client;
+        }
+        if (current != null) {
+            return current;
+        }
+        RemoteFtpClient created = new RemoteFtpClient();
+        try {
+            created.connect(host, port);
+        } catch (IOException | RuntimeException e) {
+            created.close();
+            throw e;
+        }
         synchronized (clientLock) {
             if (client == null) {
-                RemoteFtpClient created = new RemoteFtpClient();
-                created.connect(host, port);
                 client = created;
+                return created;
             }
+            // 另一条后台线程已先建好连接，丢弃自己这条，避免句柄泄漏。
+            created.close();
             return client;
         }
     }

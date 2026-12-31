@@ -220,7 +220,7 @@ public class HomeActivity extends BaseActivity {
     /** 主按钮用纯色圆角块：未共享为蓝色“开始”，共享中为红色“停止”，状态一眼可辨。 */
     private void applyToggleButton(boolean running, boolean online) {
         GradientDrawable shape = new GradientDrawable();
-        shape.setCornerRadius(dp(14));
+        shape.setCornerRadius(dp(12));
         shape.setColor(getColor(running ? R.color.action_stop : R.color.action_start));
         // 主题里的 backgroundTint 会把自绘背景重新染色，这里显式清掉才能用上状态色。
         toggleButton.setBackgroundTintList(null);
@@ -250,7 +250,59 @@ public class HomeActivity extends BaseActivity {
                 new Intent(this, ShareSettingsActivity.class));
         addRow(R.string.lan_title, getString(R.string.lan_summary), online,
                 new Intent(this, LanBrowseActivity.class));
-        addRow(R.string.settings, null, true, new Intent(this, SettingsActivity.class));
+        // 系统页面里长按加进来的快捷项：按添加顺序排在固定入口之后。
+        for (String key : LocalWeaveApp.get().settings().getHomeShortcuts()) {
+            SystemPages.Entry entry = SystemPages.find(this, key);
+            if (entry != null) {
+                addShortcutRow(entry);
+            }
+        }
+    }
+
+    /** 快捷项与「系统页面」里同一项共用跳转；长按可确认后从主页移除。 */
+    private void addShortcutRow(SystemPages.Entry entry) {
+        View row = getLayoutInflater().inflate(R.layout.item_setting, container, false);
+        ((TextView) row.findViewById(R.id.setting_title)).setText(entry.title);
+        TextView summaryView = row.findViewById(R.id.setting_summary);
+        if (entry.summary == null) {
+            summaryView.setVisibility(View.GONE);
+        } else {
+            summaryView.setText(entry.summary);
+        }
+        row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
+        row.setOnClickListener(v -> entry.open());
+        row.setOnLongClickListener(v -> {
+            promptRemoveShortcut(entry);
+            return true;
+        });
+        insertDivider();
+        container.addView(row);
+    }
+
+    private void promptRemoveShortcut(SystemPages.Entry entry) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.shortcut_remove_title)
+                .setMessage(getString(R.string.shortcut_remove_message, getString(entry.title)))
+                .setPositiveButton(R.string.shortcut_remove_confirm, (dialog, which) -> {
+                    LocalWeaveApp.get().settings().removeHomeShortcut(entry.key);
+                    Toast.makeText(this, R.string.shortcut_remove_done, Toast.LENGTH_SHORT).show();
+                    refresh();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    /** 先补分隔再加行：最后一行下面不会留下多余的发丝线，卡片底部保持干净。 */
+    private void insertDivider() {
+        if (container.getChildCount() == 0) {
+            return;
+        }
+        View divider = new View(this);
+        divider.setBackgroundResource(R.color.divider);
+        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, height);
+        params.setMarginStart(dp(16));
+        container.addView(divider, params);
     }
 
     /** enabled=false 的行变灰且不响应点击，用于断网时屏蔽依赖局域网的入口。 */
@@ -271,12 +323,8 @@ public class HomeActivity extends BaseActivity {
             row.setEnabled(false);
             row.setAlpha(0.4f);
         }
+        insertDivider();
         container.addView(row);
-
-        View divider = new View(this);
-        divider.setBackgroundResource(R.color.divider);
-        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        container.addView(divider, new LinearLayout.LayoutParams(-1, height));
     }
 
     private void toggleSharing() {

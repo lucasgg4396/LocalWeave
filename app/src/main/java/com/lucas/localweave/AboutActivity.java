@@ -8,7 +8,7 @@ import android.content.IntentFilter;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
-import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -21,10 +21,8 @@ import android.provider.Settings;
 import android.text.format.DateFormat;
 import android.util.DisplayMetrics;
 import android.view.Display;
-import android.view.Gravity;
-import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.TextView;
+import android.widget.Toast;
 
 import java.io.File;
 import java.io.IOException;
@@ -38,14 +36,19 @@ import java.util.UUID;
 
 /** 关于页：只读展示应用 / 设备 / 性能信息，不依赖第三方库。 */
 public class AboutActivity extends BaseActivity {
-    private LinearLayout container;
+    private UiKit kit;
+    /** 当前正在填充的卡片，供各 addXxxRows 直接追加键值行。 */
+    private LinearLayout card;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setTitle(R.string.about);
         setContentView(R.layout.activity_about);
-        container = findViewById(R.id.about_container);
+        kit = new UiKit(this, findViewById(R.id.about_container));
+        LinearLayout links = kit.card();
+        kit.linkRow(links, R.string.system_entry_app_details, getString(R.string.about_app_info_summary),
+                this::openAppDetails);
         addSection(R.string.about_section_app);
         addAppRows();
         addSection(R.string.about_section_device);
@@ -129,7 +132,9 @@ public class AboutActivity extends BaseActivity {
                 getString(R.string.about_format_android, Build.VERSION.RELEASE,
                         Build.VERSION.SDK_INT));
         addRow(R.string.about_label_security_patch, Build.VERSION.SECURITY_PATCH);
-        addRow(R.string.about_label_kernel, System.getProperty("os.version", "—"));
+        // 内核版本较长：保持左标签右值的两列布局，值占右侧一栏换行左对齐，并支持长按复制。
+        kit.longValueRow(card, getString(R.string.about_label_kernel),
+                System.getProperty("os.version", "—"));
         addRow(R.string.about_label_device_code, Build.DEVICE);
         addRow(R.string.about_label_timezone, TimeZone.getDefault().getID());
         addRow(R.string.about_label_time_format,
@@ -170,69 +175,29 @@ public class AboutActivity extends BaseActivity {
         }
     }
 
+    /** 分组标题 + 一张新卡片，之后的键值行都追加到这张卡片里。 */
     private void addSection(int titleRes) {
-        TextView title = new TextView(this);
-        title.setText(titleRes);
-        title.setTextSize(13);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        title.setTextColor(getColor(R.color.text_primary));
-        title.setLetterSpacing(0.05f);
-        title.setPadding(0, dp(18), 0, dp(6));
-        container.addView(title);
+        kit.section(titleRes);
+        card = kit.card();
     }
 
-    /** 紧凑键值行：左侧固定宽度标签，右侧值自动换行。 */
     private void addRow(int labelRes, CharSequence value) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.TOP);
-        row.setPadding(0, dp(5), 0, dp(5));
-
-        TextView label = new TextView(this);
-        label.setText(labelRes);
-        label.setTextSize(13);
-        label.setTextColor(getColor(R.color.text_secondary));
-        row.addView(label, new LinearLayout.LayoutParams(dp(92), -2));
-
-        TextView content = new TextView(this);
-        content.setText(value);
-        content.setTextSize(13);
-        content.setTextColor(getColor(R.color.text_primary));
-        content.setPadding(dp(8), 0, 0, 0);
-        row.addView(content, new LinearLayout.LayoutParams(0, -2, 1f));
-
-        container.addView(row);
+        kit.valueRow(card, getString(labelRes), value);
     }
 
     /** 带右侧操作按钮的键值行，用于复制等轻量操作。 */
     private void addRowWithAction(int labelRes, CharSequence value, int actionRes, Runnable action) {
-        LinearLayout row = new LinearLayout(this);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.TOP);
-        row.setPadding(0, dp(5), 0, dp(5));
+        kit.valueRow(card, getString(labelRes), value, getString(actionRes), action);
+    }
 
-        TextView label = new TextView(this);
-        label.setText(labelRes);
-        label.setTextSize(13);
-        label.setTextColor(getColor(R.color.text_secondary));
-        row.addView(label, new LinearLayout.LayoutParams(dp(92), -2));
-
-        TextView content = new TextView(this);
-        content.setText(value);
-        content.setTextSize(13);
-        content.setTextColor(getColor(R.color.text_primary));
-        content.setPadding(dp(8), 0, 0, 0);
-        row.addView(content, new LinearLayout.LayoutParams(-2, -2));
-
-        TextView button = new TextView(this);
-        button.setText(actionRes);
-        button.setTextSize(13);
-        button.setTextColor(getColor(R.color.accent));
-        button.setPadding(dp(10), 0, 0, 0);
-        button.setOnClickListener(v -> action.run());
-        row.addView(button, new LinearLayout.LayoutParams(-2, -2));
-
-        container.addView(row);
+    /** 本应用在系统里的「应用信息」页：权限、通知、存储等系统级入口都集中在那里。 */
+    private void openAppDetails() {
+        try {
+            startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.parse("package:" + getPackageName())));
+        } catch (RuntimeException e) {
+            Toast.makeText(this, R.string.system_settings_unavailable, Toast.LENGTH_SHORT).show();
+        }
     }
 
     private PackageInfo packageInfo() {
@@ -333,9 +298,5 @@ public class AboutActivity extends BaseActivity {
         int rounded = Math.round(hz);
         return Math.abs(hz - rounded) < 0.05f ? String.valueOf(rounded)
                 : String.format(Locale.getDefault(), "%.1f", hz);
-    }
-
-    private int dp(int value) {
-        return Math.round(value * getResources().getDisplayMetrics().density);
     }
 }

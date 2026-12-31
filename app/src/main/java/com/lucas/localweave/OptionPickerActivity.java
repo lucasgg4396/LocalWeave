@@ -42,26 +42,24 @@ public class OptionPickerActivity extends BaseActivity {
     private void applyIntent() {
         setTitle(getIntent().getStringExtra(EXTRA_TITLE));
         LinearLayout container = findViewById(R.id.option_container);
-        container.removeAllViews();
+        UiKit kit = new UiKit(this, container);
+        kit.clear();
         ArrayList<String> labels = getIntent().getStringArrayListExtra(EXTRA_LABELS);
-        if (labels == null) {
+        if (labels == null || labels.isEmpty()) {
             return;
         }
         final int selected = getIntent().getIntExtra(EXTRA_SELECTED, 0);
+        LinearLayout card = kit.card();
         for (int i = 0; i < labels.size(); i++) {
-            container.addView(createOptionRow(container, labels.get(i), i, selected));
-            if (i < labels.size() - 1) {
-                container.addView(createDivider());
-            }
+            kit.addRow(card, createOptionRow(kit, card, labels.get(i), i, selected));
         }
     }
 
-    private View createOptionRow(LinearLayout container, String label, final int index,
+    /** 选中项标题与勾选同为强调色，未选中项保留常规主文本色但预留勾位，避免点击时整行跳动。 */
+    private View createOptionRow(UiKit kit, LinearLayout container, String label, final int index,
             int selected) {
-        View row = getLayoutInflater().inflate(R.layout.item_setting, container, false);
+        View row = kit.row(label, null);
         TextView title = row.findViewById(R.id.setting_title);
-        title.setText(label);
-        row.findViewById(R.id.setting_summary).setVisibility(View.GONE);
         TextView check = row.findViewById(R.id.setting_check);
         if (index == selected) {
             title.setTextColor(getColor(R.color.accent));
@@ -76,13 +74,5 @@ public class OptionPickerActivity extends BaseActivity {
             finish();
         });
         return row;
-    }
-
-    private View createDivider() {
-        View divider = new View(this);
-        divider.setBackgroundResource(R.color.divider);
-        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        divider.setLayoutParams(new LinearLayout.LayoutParams(-1, height));
-        return divider;
     }
 }

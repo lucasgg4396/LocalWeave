@@ -30,7 +30,7 @@ public class ShareSettingsActivity extends BaseActivity {
     private static final int[] WEB_PORTS = {8080, 8088, 8888, 9090, 8008};
 
     private AppSettings settings;
-    private LinearLayout container;
+    private UiKit kit;
     private final List<WriteRow> writeRows = new ArrayList<>();
     private TextView masterSummaryView;
 
@@ -40,36 +40,43 @@ public class ShareSettingsActivity extends BaseActivity {
         setTitle(R.string.share_settings);
         setContentView(R.layout.activity_settings);
         settings = LocalWeaveApp.get().settings();
-        container = findViewById(R.id.settings_container);
+        kit = new UiKit(this, findViewById(R.id.settings_container));
         rebuild();
     }
 
     private void rebuild() {
-        container.removeAllViews();
+        kit.clear();
         writeRows.clear();
-        linkRow(R.string.share_root, settings.getShareRoot(), () -> openFolderPicker());
-        linkRow(R.string.share_port, String.valueOf(settings.getFtpPort()), this::openPortPicker);
-        linkRow(R.string.share_web_port, String.valueOf(settings.getWebPort()),
+        LinearLayout general = kit.card();
+        kit.linkRow(general, R.string.share_root, settings.getShareRoot(),
+                this::openFolderPicker);
+        kit.linkRow(general, R.string.share_port, String.valueOf(settings.getFtpPort()),
+                this::openPortPicker);
+        kit.linkRow(general, R.string.share_web_port, String.valueOf(settings.getWebPort()),
                 this::openWebPortPicker);
+
         File root = new File(settings.getShareRoot());
         Set<String> writable = settings.getWritableTops();
         boolean writeAll = settings.isWriteAllEnabled();
-        masterRow(writeAll, writable);
-        writeRow(root, getString(R.string.share_root_itself),
+        // 写权限卡片以总开关为首行充当分组标题，其余行是该卡片的逐项设置。
+        LinearLayout write = kit.card();
+        masterRow(write, writeAll, writable);
+        writeRow(write, root, getString(R.string.share_root_itself),
                 getString(R.string.share_root_itself_summary),
                 FtpWritePolicy.rootKey(root), writable, writeAll);
         for (String name : topLevelFolders()) {
-            writeRow(root, name, null, FtpWritePolicy.folderKey(root, name), writable, writeAll);
+            writeRow(write, root, name, null, FtpWritePolicy.folderKey(root, name), writable,
+                    writeAll);
         }
-        footer(R.string.share_write_hint);
+        kit.footer(R.string.share_write_hint);
     }
 
     /**
      * 总开关：与逐项开关是「或」关系，开启时只把下方开关置为禁用并刷新可写标记，
      * 不改动、也不清空用户之前逐项设置的内容。
      */
-    private void masterRow(boolean writeAll, Set<String> writable) {
-        View row = inflateRow(R.string.share_write_section, masterSummary(writeAll, writable));
+    private void masterRow(LinearLayout card, boolean writeAll, Set<String> writable) {
+        View row = kit.row(R.string.share_write_section, masterSummary(writeAll, writable));
         Switch toggle = row.findViewById(R.id.setting_switch);
         masterSummaryView = row.findViewById(R.id.setting_summary);
         toggle.setVisibility(View.VISIBLE);
@@ -80,7 +87,7 @@ public class ShareSettingsActivity extends BaseActivity {
             // 只刷新已有行的可用状态，不重建列表，避免开关状态抖动。
             applyWriteStates();
         });
-        addRow(row);
+        kit.addRow(card, row);
     }
 
     private CharSequence masterSummary(boolean writeAll, Set<String> writable) {
@@ -107,9 +114,9 @@ public class ShareSettingsActivity extends BaseActivity {
         return names;
     }
 
-    private void writeRow(File root, String title, CharSequence summary, String key,
-            Set<String> writable, boolean writeAll) {
-        View row = inflateRow(title, summary);
+    private void writeRow(LinearLayout card, File root, String title, CharSequence summary,
+            String key, Set<String> writable, boolean writeAll) {
+        View row = kit.row(title, summary);
         Switch toggle = row.findViewById(R.id.setting_switch);
         View badge = row.findViewById(R.id.setting_badge);
         toggle.setVisibility(View.VISIBLE);
@@ -131,7 +138,7 @@ public class ShareSettingsActivity extends BaseActivity {
             applyBadge(state, checked);
             updateMasterSummary();
         });
-        addRow(row);
+        kit.addRow(card, row);
     }
 
     /**
@@ -188,48 +195,6 @@ public class ShareSettingsActivity extends BaseActivity {
             this.toggle = toggle;
             this.badge = badge;
         }
-    }
-
-    private View inflateRow(int title, CharSequence summary) {
-        return inflateRow(getString(title), summary);
-    }
-
-    private View inflateRow(String title, CharSequence summary) {
-        View row = getLayoutInflater().inflate(R.layout.item_setting, container, false);
-        ((TextView) row.findViewById(R.id.setting_title)).setText(title);
-        TextView summaryView = row.findViewById(R.id.setting_summary);
-        if (summary == null) {
-            summaryView.setVisibility(View.GONE);
-        } else {
-            summaryView.setText(summary);
-        }
-        return row;
-    }
-
-    private void linkRow(int title, CharSequence summary, Runnable action) {
-        View row = inflateRow(title, summary);
-        row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
-        row.setOnClickListener(v -> action.run());
-        addRow(row);
-    }
-
-    private void footer(int text) {
-        TextView view = new TextView(this);
-        int padding = Math.round(16 * getResources().getDisplayMetrics().density);
-        view.setPadding(padding, Math.round(8 * getResources().getDisplayMetrics().density),
-                padding, Math.round(24 * getResources().getDisplayMetrics().density));
-        view.setText(text);
-        view.setTextColor(getColor(R.color.text_secondary));
-        view.setTextSize(12);
-        container.addView(view);
-    }
-
-    private void addRow(View row) {
-        container.addView(row);
-        View divider = new View(this);
-        divider.setBackgroundResource(R.color.divider);
-        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        container.addView(divider, new LinearLayout.LayoutParams(-1, height));
     }
 
     private void openFolderPicker() {

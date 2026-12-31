@@ -2,6 +2,7 @@ package com.lucas.localweave;
 
 import android.Manifest;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -10,23 +11,21 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.PowerManager;
 import android.provider.Settings;
-import android.view.View;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 import android.widget.Toast;
 
 /** 授权入口：集中管理「所有文件访问」与「后台运行」两项系统授权，允许随时开或关。 */
 public class PermissionsActivity extends BaseActivity {
     private static final int REQUEST_STORAGE = 1;
 
-    private LinearLayout container;
+    private UiKit kit;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         setTitle(R.string.permissions_entry);
         setContentView(R.layout.activity_settings);
-        container = findViewById(R.id.settings_container);
+        kit = new UiKit(this, findViewById(R.id.settings_container));
     }
 
     @Override
@@ -36,19 +35,24 @@ public class PermissionsActivity extends BaseActivity {
     }
 
     private void rebuild() {
-        container.removeAllViews();
-        row(R.string.permission_storage, getString(storageGranted()
+        kit.clear();
+        LinearLayout card = kit.card();
+        row(card, R.string.permission_storage, getString(storageGranted()
                 ? R.string.permission_storage_on : R.string.permission_storage_off),
                 this::openStorageAccess);
-        row(R.string.battery_optimization, getString(batteryUnrestricted()
+        row(card, R.string.battery_optimization, getString(batteryUnrestricted()
                 ? R.string.battery_optimization_on : R.string.battery_optimization_off),
                 this::openBatterySettings);
-        row(R.string.permission_install,
+        row(card, R.string.permission_install,
                 getString(Build.VERSION.SDK_INT < Build.VERSION_CODES.O
                         ? R.string.permission_install_legacy
                         : installAllowed() ? R.string.permission_install_on
                                 : R.string.permission_install_off),
                 this::openInstallAccess);
+        row(card, R.string.permission_notifications, getString(notificationsEnabled()
+                ? R.string.permission_notifications_on : R.string.permission_notifications_off),
+                this::openNotificationSettings);
+        kit.footer(R.string.permissions_hint);
     }
 
     private boolean storageGranted() {
@@ -68,6 +72,25 @@ public class PermissionsActivity extends BaseActivity {
     private boolean installAllowed() {
         return Build.VERSION.SDK_INT < Build.VERSION_CODES.O
                 || getPackageManager().canRequestPackageInstalls();
+    }
+
+    private boolean notificationsEnabled() {
+        NotificationManager manager = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        return manager != null && manager.areNotificationsEnabled();
+    }
+
+    /** 本应用通知页：Android 8 起可直达本应用通知开关，更低版本或机型裁剪时退到应用信息页。 */
+    private void openNotificationSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            try {
+                startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+                return;
+            } catch (RuntimeException ignored) {
+                // 少数机型没有该页面，退到应用信息
+            }
+        }
+        openAppDetails();
     }
 
     private void openInstallAccess() {
@@ -153,18 +176,8 @@ public class PermissionsActivity extends BaseActivity {
         }
     }
 
-    private void row(int title, CharSequence summary, Runnable action) {
-        View view = getLayoutInflater().inflate(R.layout.item_setting, container, false);
-        ((TextView) view.findViewById(R.id.setting_title)).setText(title);
-        ((TextView) view.findViewById(R.id.setting_summary)).setText(summary);
-        view.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
-        view.setOnClickListener(v -> action.run());
-        container.addView(view);
-
-        View divider = new View(this);
-        divider.setBackgroundResource(R.color.divider);
-        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        container.addView(divider, new LinearLayout.LayoutParams(-1, height));
+    private void row(LinearLayout card, int title, CharSequence summary, Runnable action) {
+        kit.linkRow(card, title, summary, action);
     }
 
     @Override

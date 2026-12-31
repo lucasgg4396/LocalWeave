@@ -126,13 +126,25 @@ public class SmbBrowserActivity extends BaseActivity {
     @Override
     protected void onDestroy() {
         loader.shutdownNow();
-        synchronized (clientLock) {
-            if (connection != null) {
-                connection.close();
-                connection = null;
-            }
-        }
+        // 关闭连接放到后台：主线程等它结束会超过输入事件的 5 秒阈值，被判为无响应。
+        closeInBackground(takeConnection());
         super.onDestroy();
+    }
+
+    /** 取出当前连接并清空字段，不停留任何锁，供主线程安全调用。 */
+    private SmbConnection takeConnection() {
+        synchronized (clientLock) {
+            SmbConnection current = connection;
+            connection = null;
+            return current;
+        }
+    }
+
+    private void closeInBackground(final SmbConnection stale) {
+        if (stale == null) {
+            return;
+        }
+        new Thread(stale::close, "smb-close").start();
     }
 
     private String headerText() {
@@ -474,15 +486,21 @@ public class SmbBrowserActivity extends BaseActivity {
         row.findViewById(R.id.setting_chevron)
                 .setVisibility(chevron ? View.VISIBLE : View.INVISIBLE);
         row.setOnClickListener(v -> action.run());
-        container.addView(row);
         addDivider();
+        container.addView(row);
     }
 
+    /** 先补分隔再加行：最后一行下面不会留下多余的发丝线，卡片底部保持干净。 */
     private void addDivider() {
+        if (container.getChildCount() == 0) {
+            return;
+        }
         View divider = new View(this);
         divider.setBackgroundResource(R.color.divider);
         int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        container.addView(divider, new LinearLayout.LayoutParams(-1, height));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, height);
+        params.setMarginStart(Math.round(16 * getResources().getDisplayMetrics().density));
+        container.addView(divider, params);
     }
 
     private void confirmDownload(final String name, long size) {
@@ -518,11 +536,8 @@ public class SmbBrowserActivity extends BaseActivity {
     }
 
     private void resetClient() {
+        closeInBackground(takeConnection());
         synchronized (clientLock) {
-            if (connection != null) {
-                connection.close();
-                connection = null;
-            }
             treeId = -1;
             treeShare = null;
         }
@@ -568,15 +583,30 @@ public class SmbBrowserActivity extends BaseActivity {
         throw new IOException("cannot create directory");
     }
 
+    /** 连接只在后台线程建立，且不在 clientLock 里做网络 I/O，避免阻塞主线程。 */
     private SmbConnection client() throws IOException {
+        SmbConnection current;
+        synchronized (clientLock) {
+            current = connection;
+        }
+        if (current != null) {
+            return current;
+        }
+        SmbConnection created = new SmbConnection(host);
+        try {
+            created.connect();
+        } catch (IOException | RuntimeException e) {
+            created.close();
+            throw e;
+        }
         synchronized (clientLock) {
             if (connection == null) {
-                SmbConnection created = new SmbConnection(host);
-                created.connect();
                 connection = created;
                 treeId = -1;
                 treeShare = null;
+                return created;
             }
+            created.close();
             return connection;
         }
     }

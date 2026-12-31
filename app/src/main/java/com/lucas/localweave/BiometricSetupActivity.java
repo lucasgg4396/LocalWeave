@@ -129,12 +129,16 @@ public class BiometricSetupActivity extends BaseActivity {
         } else {
             row.setOnClickListener(v -> action.run());
         }
+        // 行之间补一条左缩进的发丝线，最后一行下面不留多余分隔。
+        if (options.getChildCount() > 0) {
+            View divider = new View(this);
+            divider.setBackgroundResource(R.color.divider);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1,
+                    Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f)));
+            params.setMarginStart(Math.round(16 * getResources().getDisplayMetrics().density));
+            options.addView(divider, params);
+        }
         options.addView(row);
-        View divider = new View(this);
-        divider.setBackgroundResource(R.color.divider);
-        divider.setLayoutParams(new LinearLayout.LayoutParams(-1,
-                Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f))));
-        options.addView(divider);
     }
 
     /** 第二步（无密码）：先说明风险，再继续开启。 */

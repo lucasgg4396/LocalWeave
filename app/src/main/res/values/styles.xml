@@ -1,18 +1,42 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 浅色主题：状态栏 / 标题栏 / 内容整体统一 window_bg，状态栏图标深色；
-         标题栏底部 1dp 分隔线由 BaseActivity 叠加绘制。 -->
+    <!-- 浅色主题（iOS 圆润风格）：页面底色为分组灰，标题栏与页面同色不留分隔线，
+         卡片自身用大圆角 + 柔和阴影表达层次；状态栏图标深色。 -->
     <style name="AppTheme" parent="android:Theme.Material.Light">
         <item name="android:colorPrimary">@color/primary</item>
         <item name="android:colorPrimaryDark">@color/window_bg</item>
         <item name="android:colorAccent">@color/accent</item>
         <item name="android:windowBackground">@color/window_bg</item>
         <item name="android:statusBarColor">@color/window_bg</item>
+        <item name="android:navigationBarColor">@color/window_bg</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:actionBarStyle">@style/AppActionBar</item>
         <item name="android:actionBarTheme">@style/AppActionBarOverlay</item>
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="android:windowAnimationStyle">@style/AppWindowAnimation</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
+    </style>
+
+    <!-- 页面切换动效：新页面从右侧滑入、旧页面只左移一小段（iOS 视差感），返回时对称收回。 -->
+    <style name="AppWindowAnimation" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/page_open_enter</item>
+        <item name="android:activityOpenExitAnimation">@anim/page_open_exit</item>
+        <item name="android:activityCloseEnterAnimation">@anim/page_close_enter</item>
+        <item name="android:activityCloseExitAnimation">@anim/page_close_exit</item>
+    </style>
+
+    <!-- 弹窗：大圆角无边框卡片，接近 iOS 的圆润观感；文字与背景色引用语义色，深色下自动适配。 -->
+    <style name="AppDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:windowIsFloating">true</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <item name="android:colorBackground">@color/surface</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:textColorPrimary">@color/text_primary</item>
+        <item name="android:textColorSecondary">@color/text_secondary</item>
+        <item name="android:windowMinWidthMajor">86%</item>
+        <item name="android:windowMinWidthMinor">92%</item>
     </style>
 
     <style name="AppActionBar" parent="android:Widget.Material.Light.ActionBar">
@@ -23,6 +47,8 @@
 
     <style name="AppActionBarTitle" parent="android:TextAppearance.Material.Widget.ActionBar.Title">
         <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textSize">19sp</item>
+        <item name="android:textStyle">bold</item>
     </style>
 
     <!-- 覆盖 ActionBar 内部（标题、返回、溢出菜单）的配色，确保浅色栏上的内容为深色。 -->
@@ -31,6 +57,28 @@
         <item name="android:colorPrimaryDark">@color/window_bg</item>
         <item name="android:textColorPrimary">@color/text_primary</item>
         <item name="android:textColorSecondary">@color/text_secondary</item>
+    </style>
+
+    <!-- 分组卡片：扁平卡片（纯色 + 极细描边，无阴影），卡片之间留出固定间距 -->
+    <style name="Card">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:background">@drawable/bg_card</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:layout_marginBottom">18dp</item>
+    </style>
+
+    <!-- 分组小标题：卡片上方一行弱化的灰色说明，替代过去的整页分隔线 -->
+    <style name="SectionTitle">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/text_secondary</item>
+        <item name="android:paddingStart">4dp</item>
+        <item name="android:paddingEnd">4dp</item>
+        <item name="android:paddingTop">6dp</item>
+        <item name="android:paddingBottom">8dp</item>
     </style>
 
     <style name="FieldLabel">
@@ -58,8 +106,36 @@
         <item name="android:background">@color/divider</item>
     </style>
 
+    <!-- 主按钮：14dp 大圆角，去掉 Material 的胶囊与阴影，按下只变色 -->
     <style name="PrimaryButton" parent="android:Widget.Material.Button">
-        <item name="android:backgroundTint">@color/primary</item>
+        <item name="android:background">@drawable/bg_button_primary</item>
+        <item name="android:backgroundTint">@null</item>
         <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:minHeight">50dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+
+    <!-- 输入框：12dp 圆角浅底，替代 Material 的下划线样式 -->
+    <style name="InputField">
+        <item name="android:background">@drawable/bg_input</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:paddingStart">14dp</item>
+        <item name="android:paddingTop">14dp</item>
+        <item name="android:paddingEnd">14dp</item>
+        <item name="android:paddingBottom">14dp</item>
+        <item name="android:textColor">@color/text_primary</item>
+        <item name="android:textColorHint">@color/text_secondary</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+
+    <!-- 次级按钮：只要文字与按压反馈，不抢主按钮的视觉重量 -->
+    <style name="TextButton" parent="android:Widget.Material.Button.Borderless">
+        <item name="android:textColor">@color/accent</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:stateListAnimator">@null</item>
     </style>
 </resources>

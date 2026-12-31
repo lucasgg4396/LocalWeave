@@ -6,17 +6,12 @@ import android.content.Intent;
 import android.content.res.Configuration;
 import android.content.res.Resources;
 import android.os.Bundle;
-import android.view.Gravity;
 import android.view.MenuItem;
-import android.view.View;
-import android.view.ViewGroup;
 import android.view.WindowManager;
-import android.widget.FrameLayout;
 
 import java.util.Locale;
 
 public abstract class BaseActivity extends Activity {
-    private static final String TAG_ACTION_BAR_DIVIDER = "action_bar_divider";
     private String appliedAppearance;
     private String appliedLanguage;
 
@@ -58,40 +53,9 @@ public abstract class BaseActivity extends Activity {
         if (getActionBar() != null) {
             boolean showBack = !(this instanceof HomeActivity) && !(this instanceof LockActivity);
             getActionBar().setDisplayHomeAsUpEnabled(showBack);
-            addActionBarDivider();
+            // 标题栏与页面同色，不再叠加分隔线：层次由卡片与页面底色承担
+            getActionBar().setElevation(0);
         }
-    }
-
-    /** ActionBar 底部画 1dp 分隔线：标题栏与页面同色，靠这条线区分层次。 */
-    private void addActionBarDivider() {
-        ViewGroup container = findActionBarContainer(getWindow().getDecorView());
-        if (container == null || container.findViewWithTag(TAG_ACTION_BAR_DIVIDER) != null) {
-            return;
-        }
-        View divider = new View(this);
-        divider.setTag(TAG_ACTION_BAR_DIVIDER);
-        divider.setBackgroundColor(getColor(R.color.divider_strong));
-        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(-1, height);
-        params.gravity = Gravity.BOTTOM;
-        container.addView(divider, params);
-    }
-
-    private static ViewGroup findActionBarContainer(View view) {
-        if (!(view instanceof ViewGroup)) {
-            return null;
-        }
-        ViewGroup group = (ViewGroup) view;
-        if (group.getClass().getName().endsWith("ActionBarContainer")) {
-            return group;
-        }
-        for (int i = 0; i < group.getChildCount(); i++) {
-            ViewGroup result = findActionBarContainer(group.getChildAt(i));
-            if (result != null) {
-                return result;
-            }
-        }
-        return null;
     }
 
     protected void applyScreenshotProtection() {

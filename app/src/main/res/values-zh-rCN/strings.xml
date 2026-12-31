@@ -5,6 +5,11 @@
     <string name="appearance">外观</string>
     <string name="language">语言</string>
     <string name="about">关于</string>
+    <!-- 设置页分组标题 -->
+    <string name="settings_section_general">通用</string>
+    <string name="settings_section_security">安全</string>
+    <string name="settings_section_sharing">共享与授权</string>
+    <string name="settings_section_about">关于</string>
     <string name="system">跟随系统</string>
     <string name="light">浅色</string>
     <string name="dark">深色</string>
@@ -89,6 +94,7 @@
 
     <!-- 关于页 -->
     <string name="about_section_app">应用</string>
+    <string name="about_app_info_summary">权限、通知与存储等系统入口</string>
     <string name="about_section_device">设备</string>
     <string name="about_section_perf">性能</string>
     <string name="about_label_version">版本</string>
@@ -139,7 +145,7 @@
     <string name="about_thermal_shutdown">关机</string>
 
     <!-- 系统设置直达 -->
-    <string name="system_settings">系统设置</string>
+    <string name="system_pages">系统页面</string>
     <string name="system_settings_summary">直达系统各项设置页面</string>
     <string name="system_entry_settings">打开系统设置主页</string>
     <string name="system_entry_device_info">关于手机（版本号）</string>
@@ -159,8 +165,18 @@
     <string name="debug_locate_unavailable_title">无法定位到调试开关</string>
     <string name="debug_locate_unavailable_message">当前系统不支持自动滚动到「USB 调试 / 无线调试」开关，只能打开开发者选项页面，需要你自己向下查找。</string>
     <string name="debug_locate_open_developer">打开开发者选项</string>
-    <string name="system_entry_unknown_sources">未知来源应用安装</string>
     <string name="system_settings_unavailable">该系统未提供对应的设置页面</string>
+    <!-- 系统页面 / 主页快捷项 -->
+    <string name="system_pages_hint">长按任意一项，可把它添加到主页入口区。</string>
+    <string name="shortcut_add_title">添加到主页</string>
+    <string name="shortcut_add_message">把「%1$s」添加到主页入口区？</string>
+    <string name="shortcut_add_confirm">添加</string>
+    <string name="shortcut_add_done">已添加到主页</string>
+    <string name="shortcut_already_on_home">该入口已在主页</string>
+    <string name="shortcut_remove_title">移除快捷入口</string>
+    <string name="shortcut_remove_message">从主页移除「%1$s」？</string>
+    <string name="shortcut_remove_confirm">移除</string>
+    <string name="shortcut_remove_done">已从主页移除</string>
 
     <!-- 文件共享 -->
     <string name="home_status_running">正在共享</string>
@@ -226,6 +242,9 @@
     <string name="permission_install_legacy">由系统安全设置统一控制，点击前往</string>
     <string name="permission_install_state_on">可安装应用</string>
     <string name="permission_install_state_off">禁止安装</string>
+    <string name="permission_notifications">通知</string>
+    <string name="permission_notifications_on">已允许通知，点击可管理</string>
+    <string name="permission_notifications_off">通知已关闭，点击前往开启</string>
     <string name="permission_storage">存储权限</string>
     <string name="permission_storage_on">已授权所有文件访问，点击可管理</string>
     <string name="permission_storage_off">未授权所有文件访问，点击前往开启</string>
@@ -233,6 +252,7 @@
     <string name="permission_storage_state_off">存储未授权</string>
     <string name="permission_battery_state_on">后台无限制</string>
     <string name="permission_battery_state_off">后台受限</string>
+    <string name="permissions_hint">以上页面都属于系统设置，LocalWeave 只负责跳转；在这里改动后返回即可生效，不需重启应用。</string>
     <string name="lan_refresh">重新搜索</string>
     <string name="lan_scanning">正在搜索…</string>
     <string name="lan_none">未发现共享设备</string>

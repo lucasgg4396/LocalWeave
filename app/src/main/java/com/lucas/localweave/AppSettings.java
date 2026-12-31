@@ -50,6 +50,7 @@ public final class AppSettings {
     private static final String KEY_APP_PASSWORD_SALT = "app_password_salt";
     private static final String KEY_APP_PASSWORD_ITERATIONS = "app_password_iterations";
     private static final String KEY_APP_PASSWORD_HINT = "app_password_hint";
+    private static final String KEY_HOME_SHORTCUTS = "home_shortcuts";
 
     private final SharedPreferences preferences;
 
@@ -334,5 +335,44 @@ public final class AppSettings {
     /** 清空全部配置，用于“忘记密码”后的重置。 */
     public void clearAll() {
         preferences.edit().clear().apply();
+    }
+
+    /** 主页快捷项：按添加顺序保存系统页面入口的稳定 key。 */
+    public java.util.List<String> getHomeShortcuts() {
+        String raw = preferences.getString(KEY_HOME_SHORTCUTS, "");
+        java.util.List<String> keys = new java.util.ArrayList<>();
+        if (raw == null || raw.isEmpty()) {
+            return keys;
+        }
+        for (String key : raw.split(",")) {
+            if (!key.isEmpty() && !keys.contains(key)) {
+                keys.add(key);
+            }
+        }
+        return keys;
+    }
+
+    /** 返回 false 表示该入口已经在主页，调用方据此提示而不重复添加。 */
+    public boolean addHomeShortcut(String key) {
+        java.util.List<String> keys = getHomeShortcuts();
+        if (keys.contains(key)) {
+            return false;
+        }
+        keys.add(key);
+        saveHomeShortcuts(keys);
+        return true;
+    }
+
+    public void removeHomeShortcut(String key) {
+        java.util.List<String> keys = getHomeShortcuts();
+        if (keys.remove(key)) {
+            saveHomeShortcuts(keys);
+        }
+    }
+
+    private void saveHomeShortcuts(java.util.List<String> keys) {
+        preferences.edit()
+                .putString(KEY_HOME_SHORTCUTS, android.text.TextUtils.join(",", keys))
+                .apply();
     }
 }

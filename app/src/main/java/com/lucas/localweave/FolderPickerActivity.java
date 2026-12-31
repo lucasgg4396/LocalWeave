@@ -6,7 +6,6 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.view.Menu;
 import android.view.MenuItem;
-import android.view.View;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -25,7 +24,7 @@ public class FolderPickerActivity extends BaseActivity {
     private String current;
     private String limitRoot;
     private TextView pathView;
-    private LinearLayout container;
+    private UiKit kit;
 
     public static Intent intent(Context context, String start) {
         Intent intent = new Intent(context, FolderPickerActivity.class);
@@ -40,7 +39,7 @@ public class FolderPickerActivity extends BaseActivity {
         setContentView(R.layout.activity_folder_picker);
         limitRoot = Environment.getExternalStorageDirectory().getAbsolutePath();
         pathView = findViewById(R.id.folder_path);
-        container = findViewById(R.id.folder_container);
+        kit = new UiKit(this, findViewById(R.id.folder_container));
         String start = getIntent().getStringExtra(EXTRA_START);
         current = clamp(start);
         render();
@@ -79,11 +78,11 @@ public class FolderPickerActivity extends BaseActivity {
 
     private void render() {
         pathView.setText(current);
-        container.removeAllViews();
+        kit.clear();
         File dir = new File(current);
         File[] children = dir.listFiles();
         if (children == null) {
-            addHint(R.string.folder_unreadable);
+            kit.footer(R.string.folder_unreadable);
             return;
         }
         List<File> directories = new ArrayList<>();
@@ -94,8 +93,9 @@ public class FolderPickerActivity extends BaseActivity {
         }
         Collections.sort(directories, (left, right) ->
                 left.getName().compareToIgnoreCase(right.getName()));
+        LinearLayout card = kit.card();
         if (!current.equals(limitRoot)) {
-            addRow(getString(R.string.folder_parent), "", () -> {
+            kit.linkRow(card, getString(R.string.folder_parent), null, () -> {
                 current = new File(current).getParent();
                 if (current == null) {
                     current = limitRoot;
@@ -105,45 +105,13 @@ public class FolderPickerActivity extends BaseActivity {
         }
         for (File directory : directories) {
             final String path = directory.getAbsolutePath();
-            addRow(directory.getName(), null, () -> {
+            kit.linkRow(card, directory.getName(), null, () -> {
                 current = path;
                 render();
             });
         }
         if (directories.isEmpty()) {
-            addHint(R.string.folder_empty);
+            kit.footer(R.string.folder_empty);
         }
-    }
-
-    private void addRow(CharSequence title, CharSequence summary, Runnable action) {
-        View row = getLayoutInflater().inflate(R.layout.item_setting, container, false);
-        ((TextView) row.findViewById(R.id.setting_title)).setText(title);
-        TextView summaryView = row.findViewById(R.id.setting_summary);
-        if (summary == null || summary.length() == 0) {
-            summaryView.setVisibility(View.GONE);
-        } else {
-            summaryView.setText(summary);
-        }
-        row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
-        row.setOnClickListener(v -> action.run());
-        container.addView(row);
-        addDivider();
-    }
-
-    private void addHint(int text) {
-        TextView view = new TextView(this);
-        int padding = Math.round(16 * getResources().getDisplayMetrics().density);
-        view.setPadding(padding, padding, padding, padding);
-        view.setText(text);
-        view.setTextColor(getColor(R.color.text_secondary));
-        view.setTextSize(12);
-        container.addView(view);
-    }
-
-    private void addDivider() {
-        View divider = new View(this);
-        divider.setBackgroundResource(R.color.divider);
-        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        container.addView(divider, new LinearLayout.LayoutParams(-1, height));
     }
 }

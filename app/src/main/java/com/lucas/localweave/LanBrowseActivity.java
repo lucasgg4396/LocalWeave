@@ -15,8 +15,10 @@ import com.lucas.localweave.lan.NetUtils;
 import com.lucas.localweave.smb.SmbDiscovery;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** 局域网设备列表：SMB 电脑共享 + 广播发现/端口扫描，点击即可浏览对方的共享目录。 */
 public class LanBrowseActivity extends BaseActivity {
@@ -30,6 +32,9 @@ public class LanBrowseActivity extends BaseActivity {
     private int scanToken;
     private boolean scanned;
     private List<String> selfAddresses = new ArrayList<>();
+    /** 两个分组各自已列出的地址，用来避免同一台设备在「电脑共享」和「FTP 设备」里重复出现。 */
+    private final Set<String> smbAddresses = new HashSet<>();
+    private final Set<String> ftpAddresses = new HashSet<>();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -74,6 +79,8 @@ public class LanBrowseActivity extends BaseActivity {
         statusView.setText(R.string.lan_scanning);
         container.removeAllViews();
         smbContainer.removeAllViews();
+        smbAddresses.clear();
+        ftpAddresses.clear();
         smbStatusView.setText(R.string.lan_smb_scanning);
         scanSmb(token);
         LanDiscovery.scan(new LanDiscovery.ScanCallback() {
@@ -130,7 +137,8 @@ public class LanBrowseActivity extends BaseActivity {
     }
 
     private void addSmbHost(String address, String name) {
-        if (selfAddresses.contains(address)) {
+        if (selfAddresses.contains(address) || ftpAddresses.contains(address)) {
+            // 同一台设备已被判为 FTP / LocalWeave 设备时不再重复出现在「电脑共享」组里。
             return;
         }
         String title = name == null || name.isEmpty() ? address : name;
@@ -142,11 +150,39 @@ public class LanBrowseActivity extends BaseActivity {
         row.findViewById(R.id.setting_chevron).setVisibility(View.VISIBLE);
         row.setOnClickListener(v -> startActivity(
                 SmbBrowserActivity.intent(this, title, address)));
-        smbContainer.addView(row);
+        insertRow(smbContainer, row);
+        smbAddresses.add(address);
+    }
+
+    /**
+     * 行前永远先补一条左缩进的发丝线：卡片内首行与上方状态文字之间也用它分隔，
+     * 且线与代码生成的其它分隔同粗细，不会出现一粗一细的错位观感。
+     */
+    private void insertRow(LinearLayout parent, View row) {
         View divider = new View(this);
         divider.setBackgroundResource(R.color.divider);
         int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        smbContainer.addView(divider, new LinearLayout.LayoutParams(-1, height));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, height);
+        params.setMarginStart(Math.round(16 * getResources().getDisplayMetrics().density));
+        parent.addView(divider, params);
+        parent.addView(row);
+    }
+
+    /** 移除某台设备的行，连带它相邻的那条发丝线，避免留下断开的空行或孤立分隔。 */
+    private void removeRow(LinearLayout parent, String address) {
+        for (int i = 0; i < parent.getChildCount(); i++) {
+            View child = parent.getChildAt(i);
+            if (!address.equals(child.getTag())) {
+                continue;
+            }
+            parent.removeViewAt(i);
+            if (i < parent.getChildCount() && parent.getChildAt(i).getTag() == null) {
+                parent.removeViewAt(i);
+            } else if (i > 0 && parent.getChildAt(i - 1).getTag() == null) {
+                parent.removeViewAt(i - 1);
+            }
+            return;
+        }
     }
 
     private int countSmbHosts() {
@@ -188,11 +224,13 @@ public class LanBrowseActivity extends BaseActivity {
         } else {
             summary.setText(getString(R.string.lan_not_sharing, host.address));
         }
-        container.addView(row);
-        View divider = new View(this);
-        divider.setBackgroundResource(R.color.divider);
-        int height = Math.max(1, Math.round(getResources().getDisplayMetrics().density * 0.5f));
-        container.addView(divider, new LinearLayout.LayoutParams(-1, height));
+        // 同一台设备若先被 SMB 扫描列进「电脑共享」，这里改为只保留在 FTP 设备一组。
+        ftpAddresses.add(host.address);
+        if (smbAddresses.remove(host.address)) {
+            removeRow(smbContainer, host.address);
+            smbStatusView.setText(getString(R.string.lan_smb_found, countSmbHosts()));
+        }
+        insertRow(container, row);
     }
 
     /** 「展示隐藏文件」是全局偏好，放在 FTP 设备区块标题行右侧，只作用于进入目录后的列表。 */
@@ -218,17 +256,8 @@ public class LanBrowseActivity extends BaseActivity {
 
     /** 对方已经连不上：直接从列表去掉，不必等一次全量重扫；下次点重新搜索时仍按原逻辑发现。 */
     private void removeHost(String address) {
-        for (int i = 0; i < container.getChildCount(); i++) {
-            View row = container.getChildAt(i);
-            if (!address.equals(row.getTag())) {
-                continue;
-            }
-            if (i + 1 < container.getChildCount()) {
-                container.removeViewAt(i + 1);
-            }
-            container.removeViewAt(i);
-            break;
-        }
+        removeRow(container, address);
+        ftpAddresses.remove(address);
         int count = countHosts();
         statusView.setText(count == 0
                 ? getString(R.string.lan_none) : getString(R.string.lan_found, count));

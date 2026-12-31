@@ -5,6 +5,11 @@
     <string name="appearance">Appearance</string>
     <string name="language">Language</string>
     <string name="about">About</string>
+    <!-- Settings section headers -->
+    <string name="settings_section_general">General</string>
+    <string name="settings_section_security">Security</string>
+    <string name="settings_section_sharing">Sharing &amp; access</string>
+    <string name="settings_section_about">About</string>
     <string name="system">System default</string>
     <string name="light">Light</string>
     <string name="dark">Dark</string>
@@ -91,6 +96,7 @@
 
     <!-- About screen -->
     <string name="about_section_app">App</string>
+    <string name="about_app_info_summary">Permissions, notifications and storage</string>
     <string name="about_section_device">Device</string>
     <string name="about_section_perf">Performance</string>
     <string name="about_label_version">Version</string>
@@ -141,7 +147,7 @@
     <string name="about_thermal_shutdown">Shutdown</string>
 
     <!-- System shortcuts -->
-    <string name="system_settings">System settings</string>
+    <string name="system_pages">System pages</string>
     <string name="system_settings_summary">Quick access to system pages</string>
     <string name="system_entry_settings">Open system settings</string>
     <string name="system_entry_device_info">About device</string>
@@ -161,8 +167,18 @@
     <string name="debug_locate_unavailable_title">Cannot jump to the debug switch</string>
     <string name="debug_locate_unavailable_message">This system cannot scroll straight to the USB or wireless debugging switch. Only the Developer options page can be opened, so you will have to find the switch yourself.</string>
     <string name="debug_locate_open_developer">Open Developer options</string>
-    <string name="system_entry_unknown_sources">Install unknown apps</string>
     <string name="system_settings_unavailable">This system settings page is unavailable</string>
+    <!-- System pages / home shortcuts -->
+    <string name="system_pages_hint">Long-press any entry to add it to the home shortcuts.</string>
+    <string name="shortcut_add_title">Add to home</string>
+    <string name="shortcut_add_message">Add “%1$s” to the home shortcuts?</string>
+    <string name="shortcut_add_confirm">Add</string>
+    <string name="shortcut_add_done">Added to home</string>
+    <string name="shortcut_already_on_home">Already on home</string>
+    <string name="shortcut_remove_title">Remove shortcut</string>
+    <string name="shortcut_remove_message">Remove “%1$s” from the home shortcuts?</string>
+    <string name="shortcut_remove_confirm">Remove</string>
+    <string name="shortcut_remove_done">Removed from home</string>
 
     <!-- Sharing -->
     <string name="home_status_running">Sharing is on</string>
@@ -228,6 +244,9 @@
     <string name="permission_install_legacy">Controlled by system security settings · tap to open</string>
     <string name="permission_install_state_on">Install allowed</string>
     <string name="permission_install_state_off">Install blocked</string>
+    <string name="permission_notifications">Notifications</string>
+    <string name="permission_notifications_on">Notifications allowed · tap to manage</string>
+    <string name="permission_notifications_off">Notifications off · tap to enable</string>
     <string name="permission_storage">Storage access</string>
     <string name="permission_storage_on">All files access granted · tap to manage</string>
     <string name="permission_storage_off">All files access is off · tap to enable</string>
@@ -235,6 +254,7 @@
     <string name="permission_storage_state_off">Storage off</string>
     <string name="permission_battery_state_on">Background unrestricted</string>
     <string name="permission_battery_state_off">Background limited</string>
+    <string name="permissions_hint">These pages belong to the system. LocalWeave only opens them — changes you make there take effect as soon as you come back, no restart needed.</string>
     <string name="lan_refresh">Rescan</string>
     <string name="lan_scanning">Scanning…</string>
     <string name="lan_none">No shared devices found</string>

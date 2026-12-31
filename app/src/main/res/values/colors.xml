@@ -1,21 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="primary">#1F5B8A</color>
-    <color name="primary_dark">#163F60</color>
-    <color name="accent">#2E7DBF</color>
-    <color name="window_bg">#FFFFFF</color>
+    <!-- iOS 分组列表配色（扁平）：页面底色为分组灰，卡片为纯白并带极细浅灰描边，
+         文字/分隔线取 iOS 语义灰阶，主色只用在可操作元素上，保持克制。 -->
+    <color name="primary">#0A7AFF</color>
+    <color name="primary_dark">#0060DF</color>
+    <color name="primary_pressed">#0062D6</color>
+    <color name="accent">#0A7AFF</color>
+    <!-- 分组列表底色，比卡片暗一档，卡片才能靠明度差浮起 -->
+    <color name="window_bg">#F2F2F7</color>
     <color name="surface">#FFFFFF</color>
-    <color name="text_primary">#1B1F24</color>
-    <color name="text_secondary">#5D6673</color>
-    <color name="divider">#E2E6EB</color>
-    <!-- 标题栏底部的结构分隔线，比列表行间线略明显一档以区分层级。 -->
-    <color name="divider_strong">#D8DDE3</color>
-    <color name="chip_bg">#E7EEF5</color>
-    <color name="error">#B3261E</color>
-    <!-- 共享状态与主按钮：参考 iOS 的绿 / 蓝 / 红，状态文字与按钮底色共用一套语义 -->
+    <!-- 扁平卡片描边：极细浅灰，仅用于把卡片从分组灰底上勾出来，不做投影 -->
+    <color name="card_stroke">#E4E4E9</color>
+    <!-- 卡片内的次级容器（输入框、分段条底座等） -->
+    <color name="inner_bg">#F7F7FA</color>
+    <color name="text_primary">#1C1C1E</color>
+    <color name="text_secondary">#8A8A8E</color>
+    <!-- 箭头、占位符等最弱一级信息 -->
+    <color name="text_tertiary">#B0B0B5</color>
+    <color name="divider">#E5E5EA</color>
+    <!-- 标题栏结构线与卡片描边，比行间线略明显一档 -->
+    <color name="divider_strong">#D9D9DE</color>
+    <color name="chip_bg">#EFEFF4</color>
+    <!-- 行按下态：静态浅灰蓝，替代 ripple 的闪动，抬起即恢复 -->
+    <color name="item_pressed">#E9E9EF</color>
+    <color name="error">#FF3B30</color>
+    <!-- 共享状态与主按钮：iOS 绿 / 蓝 / 红，状态文字与按钮底色共用一套语义 -->
     <color name="state_on">#34C759</color>
     <color name="state_off">#C7C7CC</color>
-    <color name="action_start">#007AFF</color>
+    <color name="action_start">#0A7AFF</color>
     <color name="action_stop">#FF3B30</color>
     <!-- 开关自绘配色：禁用与启用共用同一套颜色，避免总开关切换时整页颜色跳变 -->
     <color name="switch_thumb_off">#FFFFFF</color>
