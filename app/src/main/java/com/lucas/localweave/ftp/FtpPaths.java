@@ -30,13 +30,34 @@ final class FtpPaths {
                 }
                 continue;
             }
-            segments.addLast(segment);
+            segments.addLast(sanitize(segment));
         }
         StringBuilder builder = new StringBuilder();
         for (String segment : segments) {
             builder.append('/').append(segment);
         }
         return builder.length() == 0 ? "/" : builder.toString();
+    }
+
+    /**
+     * 共享存储沿用 FAT 的文件名规则，`\ / : * ? " < > |` 与控制字符无法创建，
+     * 统一换成下划线；解码失败留下的 U+FFFD 直接丢掉，避免客户端静默写失败。
+     */
+    private static String sanitize(String segment) {
+        StringBuilder builder = new StringBuilder(segment.length());
+        for (int i = 0; i < segment.length(); i++) {
+            char value = segment.charAt(i);
+            if (value == '\uFFFD') {
+                continue;
+            }
+            if (value < 0x20 || value == 0x7F || "\\/:*?\"<>|".indexOf(value) >= 0) {
+                builder.append('_');
+            } else {
+                builder.append(value);
+            }
+        }
+        String result = builder.toString();
+        return result.isEmpty() ? "_" : result;
     }
 
     static File resolve(File root, String virtual) {

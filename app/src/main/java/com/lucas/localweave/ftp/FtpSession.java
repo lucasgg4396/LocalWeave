@@ -6,13 +6,12 @@ import com.lucas.localweave.LocalWeaveApp;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
-import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.io.RandomAccessFile;
 import java.net.InetAddress;
@@ -20,6 +19,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.SocketTimeoutException;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -35,6 +35,10 @@ final class FtpSession implements Runnable {
     /** 空闲超过 30 分钟才断开控制连接：Windows 资源管理器在连接被静默关闭后不会自动重连。 */
     private static final int CONTROL_IDLE_MS = 30 * 60 * 1000;
     private static final int DATA_TIMEOUT_MS = 20000;
+    private static final int MAX_LINE = 4096;
+
+    /** 部分 Windows 客户端按系统代码页发文件名，取不到 GBK 时退回 UTF-8。 */
+    private static final Charset GBK = gbkCharset();
 
     private static final Comparator<File> BY_NAME =
             (left, right) -> left.getName().compareToIgnoreCase(right.getName());
@@ -42,8 +46,10 @@ final class FtpSession implements Runnable {
     private final FtpServerCore core;
     private final Socket control;
 
-    private BufferedReader reader;
+    private InputStream controlInput;
     private OutputStream writer;
+    /** 本会话与客户端通信使用的编码：默认 UTF-8，识别到对端按本地代码页发名字时切到 GBK。 */
+    private Charset sessionCharset = StandardCharsets.UTF_8;
     private String cwd = "/";
     private ServerSocket passive;
     private InetSocketAddress activeTarget;
@@ -61,12 +67,11 @@ final class FtpSession implements Runnable {
             control.setSoTimeout(CONTROL_IDLE_MS);
             control.setTcpNoDelay(true);
             control.setKeepAlive(true);
-            reader = new BufferedReader(
-                    new InputStreamReader(control.getInputStream(), StandardCharsets.UTF_8));
+            controlInput = new BufferedInputStream(control.getInputStream());
             writer = new BufferedOutputStream(control.getOutputStream());
             reply("220 LocalWeave FTP ready");
             String line;
-            while ((line = reader.readLine()) != null) {
+            while ((line = readLine(controlInput)) != null) {
                 if (!handle(line)) {
                     break;
                 }
@@ -129,7 +134,18 @@ final class FtpSession implements Runnable {
                 features();
                 return true;
             case "OPTS":
-                reply("200 UTF8 mode enabled");
+                // 不宣告 UTF8：Windows 资源管理器在 UTF-8 路径上会把中文名的字节改坏
+                // （实测「比特币.txt」被拼成「比特币币.txt」或丢掉字节），
+                // 让它退回本地代码页（GBK）发送，名字反而完整。
+                if ("UTF8 ON".equalsIgnoreCase(argument)
+                        || "UTF-8 ON".equalsIgnoreCase(argument)) {
+                    reply("502 UTF8 not supported, use your local codepage");
+                } else if ("UTF8 OFF".equalsIgnoreCase(argument)
+                        || "UTF-8 OFF".equalsIgnoreCase(argument)) {
+                    reply("200 Local codepage mode");
+                } else {
+                    reply("501 Unsupported OPTS parameter");
+                }
                 return true;
             case "CLNT":
                 reply("200 Noted");
@@ -237,7 +253,6 @@ final class FtpSession implements Runnable {
 
     private void features() throws IOException {
         writer.write(("211-Features:\r\n"
-                + " UTF8\r\n"
                 + " MLST type*;size*;modify*;perm*;\r\n"
                 + " MLSD\r\n"
                 + " SIZE\r\n"
@@ -370,7 +385,7 @@ final class FtpSession implements Runnable {
                             .append("\r\n");
                 }
             }
-            output.write(builder.toString().getBytes(StandardCharsets.UTF_8));
+            output.write(builder.toString().getBytes(sessionCharset));
             output.flush();
         } catch (IOException e) {
             reply("426 Transfer aborted");
@@ -404,7 +419,7 @@ final class FtpSession implements Runnable {
                         FtpWritePolicy.canWrite(root(), child),
                         FtpWritePolicy.canModifyEntry(root(), child))).append("\r\n");
             }
-            output.write(builder.toString().getBytes(StandardCharsets.UTF_8));
+            output.write(builder.toString().getBytes(sessionCharset));
             output.flush();
         } catch (IOException e) {
             reply("426 Transfer aborted");
@@ -490,31 +505,41 @@ final class FtpSession implements Runnable {
         }
         long offset = restartOffset;
         restartOffset = 0;
+        // 先尝试落盘再等数据连接：名字里带设备不接受的字符或没有写权限时直接给出 550，
+        // 否则客户端只拿到一个 426，界面上表现为「文件复制后不见了」。
+        OutputStream output = null;
+        RandomAccessFile random = null;
+        try {
+            if (offset > 0) {
+                random = new RandomAccessFile(target, "rw");
+                random.seek(offset);
+            } else {
+                output = new FileOutputStream(target, append);
+            }
+        } catch (IOException e) {
+            closeQuietly(output, random);
+            reply("550 Cannot create file, the name is rejected by this device");
+            return;
+        }
         reply("150 Opening BINARY mode data connection");
         Socket data = openData();
         if (data == null) {
+            closeQuietly(output, random);
             reply("425 Cannot open data connection");
             return;
         }
         try (Socket socket = data;
              InputStream input = new BufferedInputStream(socket.getInputStream())) {
-            if (offset > 0) {
-                try (RandomAccessFile file = new RandomAccessFile(target, "rw")) {
-                    file.seek(offset);
-                    copyToRandomAccess(input, file);
-                }
-            } else if (append) {
-                try (FileOutputStream output = new FileOutputStream(target, true)) {
-                    copy(input, output);
-                }
+            if (random != null) {
+                copyToRandomAccess(input, random);
             } else {
-                try (FileOutputStream output = new FileOutputStream(target, false)) {
-                    copy(input, output);
-                }
+                copy(input, output);
             }
         } catch (IOException e) {
             reply("426 Transfer aborted");
             return;
+        } finally {
+            closeQuietly(output, random);
         }
         scan(target);
         reply("226 Transfer complete");
@@ -707,6 +732,81 @@ final class FtpSession implements Runnable {
         }
     }
 
+    private static Charset gbkCharset() {
+        try {
+            return Charset.forName("GBK");
+        } catch (RuntimeException e) {
+            return StandardCharsets.UTF_8;
+        }
+    }
+
+    /** 按行读控制连接：去掉行尾 CRLF，行内字节交给 decode。 */
+    private String readLine(InputStream input) throws IOException {
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(64);
+        int value;
+        while ((value = input.read()) != -1) {
+            if (value == '\n') {
+                break;
+            }
+            if (value != '\r') {
+                bytes.write(value);
+            }
+            if (bytes.size() > MAX_LINE) {
+                throw new IOException("command line too long");
+            }
+        }
+        if (value == -1 && bytes.size() == 0) {
+            return null;
+        }
+        return decode(bytes.toByteArray());
+    }
+
+    /**
+     * 正常按 UTF-8 解码；坏字节占非 ASCII 字符一半以上说明整条不是 UTF-8
+     * （客户端按本地代码页 GBK 发名字），改按 GBK 解，并把本会话的回包也切到 GBK。
+     * 只是零星坏字节时仍按 UTF-8 解，保住名字里剩下的中文，坏字节由 FtpPaths 清洗。
+     */
+    private String decode(byte[] bytes) {
+        String utf8 = new String(bytes, StandardCharsets.UTF_8);
+        int broken = 0;
+        int nonAscii = 0;
+        for (int i = 0; i < utf8.length(); i++) {
+            char value = utf8.charAt(i);
+            if (value > 0x7F) {
+                nonAscii++;
+                if (value == '\uFFFD') {
+                    broken++;
+                }
+            }
+        }
+        if (broken == 0 || broken * 2 < nonAscii) {
+            return utf8;
+        }
+        String legacy = new String(bytes, GBK);
+        if (legacy.indexOf('\uFFFD') >= 0) {
+            return utf8;
+        }
+        sessionCharset = GBK;
+        return legacy;
+    }
+
+    private static void closeQuietly(OutputStream output, RandomAccessFile random) {
+        try {
+            if (output != null) {
+                output.close();
+            }
+        } catch (IOException ignored) {
+            // 已关闭
+        }
+        try {
+            if (random != null) {
+                random.close();
+            }
+        } catch (IOException ignored) {
+            // 已关闭
+        }
+    }
+
     /** 写入共享存储后通知媒体库，避免电脑上传的文件在图库/文件管理器里查不到。 */
     private static void scan(File file) {
         try {
@@ -718,7 +818,7 @@ final class FtpSession implements Runnable {
     }
 
     private void reply(String line) throws IOException {
-        writer.write((line + "\r\n").getBytes(StandardCharsets.UTF_8));
+        writer.write((line + "\r\n").getBytes(sessionCharset));
         writer.flush();
     }
 }
