@@ -13,7 +13,7 @@ on:
         required: true
         type: string
       release_body:
-        description: Optional bilingual release body; leave empty to reuse the CHANGELOG entry (Chinese bullets, blank line, English bullets, 3-5 each)
+        description: Optional bilingual release body; leave empty to reuse the CHANGELOG entry (Chinese bullets, blank line, English bullets, 3-5 each), when filling it write \n for line breaks
         required: false
         default: ''
         type: string
@@ -56,9 +56,11 @@ jobs:
           mkdir -p "$release_dir"
           notes="$release_dir/release-notes.md"
           # A filled-in body wins; an empty one falls back to the CHANGELOG entry below.
+          # The input is a single-line field, so literal \n is expanded into line breaks here.
           if [ -n "${RELEASE_BODY//[[:space:]]/}" ]; then
-            python3 scripts/release.py check-body <<< "$RELEASE_BODY"
-            printf '%s\n' "$RELEASE_BODY" > "$notes"
+            body="$(printf '%b\n' "$RELEASE_BODY")"
+            python3 scripts/release.py check-body <<< "$body"
+            printf '%s\n' "$body" > "$notes"
           fi
           git merge-base --is-ancestor "refs/tags/$RELEASE_TAG^{commit}" origin/main
           python3 scripts/release.py identity --tag "$RELEASE_TAG" --output "$release_dir" \

@@ -101,7 +101,7 @@
    - 分支选择 `main`（工作流含 `if: github.ref == 'refs/heads/main'`，其它分支会被跳过）
    - `tag` 填 `v1.0.1`（必须是已存在的 tag，工作流使用 `--verify-tag`）
    - `release_body` 可留空：留空时自动取 `CHANGELOG.md` 中该版本的条目作为 Release 说明；
-     填写时按下一节格式校验，并用填写内容覆盖 CHANGELOG 条目
+     填写时按下一节格式校验，并用填写内容替换 Release 说明（不修改仓库里的 `CHANGELOG.md`）
    - `artifact_only` 保持不勾（勾选时只上传 artifact，不创建 Release）
 7. 等待 run 成功，到 Releases 页面检查草稿内容与三个附件，确认后点 Publish。
    Publish 之后 `/releases/latest` 才指向该版本。
@@ -113,6 +113,17 @@
 
 - 两个块，中间一个空行；每个块 3–5 行；每行以 `- ` 开头；不要写标题。
 - 第一个块必须是中文，第二个块必须是英文且不含中文字符。
+- 网页端的输入框是单行，换行用字面 `\n` 表示（工作流会用 `printf '%b'` 展开）；
+  直接粘贴带真实换行的文本也可以，但单行框里通常只能得到 `\n`。
+
+填写的 `release_body` 只替换本次 Release 的说明正文，**不会改写仓库里的 `CHANGELOG.md`**，
+也不会产生任何提交；`CHANGELOG.md` 的条目无论如何都必须存在且非空。
+
+```text
+- 新增某项功能\n- 优化某项交互\n- 修复某个问题\n\n- Add a new feature\n- Improve an interaction\n- Fix an issue
+```
+
+展开后等价于：
 
 ```text
 - 新增某项功能

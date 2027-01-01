@@ -133,11 +133,11 @@ $bt = "$env:ANDROID_HOME\build-tools\35.0.0"
    git push origin vx.y.z
    ```
 
-3. 在 GitHub Actions 页面手动运行 **Prepare release draft**：填入已存在的 tag；`release_body` 可留空，留空时自动用 `CHANGELOG.md` 中该版本的条目作为发布说明，填写则按双语 bullet 格式校验并覆盖。
+3. 在 GitHub Actions 页面手动运行 **Prepare release draft**：填入已存在的 tag；`release_body` 可留空，留空时自动用 `CHANGELOG.md` 中该版本的条目作为发布说明，填写则按双语 bullet 格式校验并替换本次发布说明（输入框是单行，换行用字面 `\n`；不会改写仓库里的 `CHANGELOG.md`）。
 4. 工作流会：校验 tag 与 Gradle 版本一致、`versionCode` 高于历史 tag、`CHANGELOG.md` 有该版本条目 → 构建未签名 APK → 用仓库 Secrets 中的 keystore 做 zipalign + apksigner 签名 → 校验包名、版本、16KB 页对齐、证书指纹与 SHA-256 → 生成 `release.json` 与 `.sha256` → 创建**草稿** Release。
 5. 在 Releases 页检查草稿内容后点击 Publish 正式发布。
 
-校验逻辑在 [`scripts/release.py`](scripts/release.py)（`check-body` / `identity` / `verify-apk`），只依赖 Python 3 标准库和 Android SDK 自带工具；`CHANGELOG.md` 是发布记录的唯一来源，`release_body` 仅在需要精炼或双语说明时作为覆盖项。
+校验逻辑在 [`scripts/release.py`](scripts/release.py)（`check-body` / `identity` / `verify-apk`），只依赖 Python 3 标准库和 Android SDK 自带工具；`CHANGELOG.md` 是发布记录的唯一来源，`release_body` 仅在需要精炼或双语说明时用于替换本次 Release 正文。
 
 逐条操作清单、`release_body` 格式、失败对照与重打 tag 的方法见 [`docs/RELEASE.md`](docs/RELEASE.md)。
 

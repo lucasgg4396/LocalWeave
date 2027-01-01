@@ -33,6 +33,6 @@ CI 与发版校验逻辑位于 `.github/workflows/` 与 `scripts/release.py`；�
 
 - 生成未签名 Release APK：在仓库根目录运行 `.\gradlew.bat assembleRelease`。输出为 `app/build/outputs/apk/release/app-release-unsigned.apk`。
 - `local.properties` 可能含有签名密码等敏感信息。AI 不得读取、搜索、打印、复制或以其他方式检查该文件内容，也不得把其中的值放入命令、日志或回答中。签名时只运行 `scripts\\sign-release.bat`，让脚本自行读取本机配置；不要要求用户把密码发给 AI。
-- 签名并验证后的 APK 默认输出到 unsigned APK 同目录，文件名默认保留项目名前缀和版本号：`androidlocaltemplate-<versionName>.apk`；读取不到版本号时为 `androidlocaltemplate-signed.apk`。脚本成功后继续使用该文件。若脚本执行失败、退出码非零或预期 APK 未生成，不要读取 `local.properties` 排查；告知用户签名步骤未完成，并请用户自行检查 `local.properties` 中的本机配置及 keystore 路径，然后再运行脚本。
-- 签名完成后运行 `adb devices -l` 查看可安装设备。只选择状态为 `device` 的序列号；排除 `emulator-*` 和已识别为模拟器的设备。选定设备后安装：`adb -s <设备序列号> install -r app/build/outputs/apk/release/androidlocaltemplate-<versionName>.apk`。若没有可用设备，跳过安装；若有多台设备，先确认目标设备。
+- 签名并验证后的 APK 默认输出到 unsigned APK 同目录，文件名默认保留项目名前缀和版本号：`localweave-<versionName>.apk`；读取不到版本号时为 `localweave-signed.apk`。脚本成功后继续使用该文件。若脚本执行失败、退出码非零或预期 APK 未生成，不要读取 `local.properties` 排查；告知用户签名步骤未完成，并请用户自行检查 `local.properties` 中的本机配置及 keystore 路径，然后再运行脚本。
+- 签名完成后运行 `adb devices -l` 查看可安装设备。只选择状态为 `device` 的序列号；排除 `emulator-*` 和已识别为模拟器的设备。选定设备后安装：`adb -s <设备序列号> install -r app/build/outputs/apk/release/localweave-<versionName>.apk`。若没有可用设备，跳过安装；若有多台设备，先确认目标设备。
 - 本节是与项目名称、包名无关的通用操作。初始化新项目并重写 `AGENTS.md` 时必须保留并同步维护本节，不能因移除模板初始化说明而删除。
